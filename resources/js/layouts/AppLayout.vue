@@ -21,7 +21,6 @@ const navigation = [
     { label: 'Kasir', href: '/sales', icon: 'point_of_sale' },
     { label: 'Produk & Kategori', href: '/products', icon: 'inventory_2' },
     { label: 'Stok & Inventaris', href: '/inventory', icon: 'warehouse', dot: true },
-    { label: 'Pembelian & Supplier', href: '/purchases', icon: 'local_shipping' },
     { label: 'Riwayat Transaksi', href: '/sales/history', icon: 'receipt_long' },
     { label: 'Laporan & Biaya', href: '/reports', icon: 'bar_chart' },
     { label: 'Pengguna & Toko', href: '/settings', icon: 'settings' },

@@ -42,9 +42,9 @@ Route::middleware('auth')->group(function () {
     Route::get('/inventory', [InventoryController::class, 'index'])->name('inventory.index');
     Route::post('/inventory/movements', [InventoryController::class, 'storeMovement'])->name('inventory.movements.store');
 
-    Route::get('/purchases', [PurchaseController::class, 'index'])->name('purchases.index');
-    Route::post('/purchases', [PurchaseController::class, 'store'])->name('purchases.store');
-    Route::post('/suppliers', [SupplierController::class, 'store'])->name('suppliers.store');
+    // Route::get('/purchases', [PurchaseController::class, 'index'])->name('purchases.index');
+    // Route::post('/purchases', [PurchaseController::class, 'store'])->name('purchases.store');
+    // Route::post('/suppliers', [SupplierController::class, 'store'])->name('suppliers.store');
 
     Route::get('/reports', [ReportController::class, 'index'])->name('reports.index');
     Route::get('/reports/export', [ReportController::class, 'exportCsv'])->name('reports.export');
