@@ -3,7 +3,7 @@
 namespace App\Services;
 
 use App\Models\Product;
-use App\Models\Sale;
+use App\Models\Debt;
 use App\Models\User;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -53,8 +53,13 @@ class SaleService
             $discount = min(max((float) ($data['discount'] ?? 0), 0), $subtotal);
             $total = $subtotal - $discount;
             $paid = (float) $data['paid'];
-            if ($paid < $total) {
+            $method = $data['payment_method'] ?? 'cash';
+
+            if ($method !== 'debt' && $paid < $total) {
                 throw ValidationException::withMessages(['paid' => 'Nominal pembayaran kurang.']);
+            }
+            if ($method === 'debt') {
+                $paid = min($paid, $total); // paid can be partial or 0
             }
 
             $invoice = $this->nextInvoiceNumber();
@@ -67,9 +72,20 @@ class SaleService
                 'discount' => $discount,
                 'total' => $total,
                 'paid' => $paid,
-                'change' => $paid - $total,
+                'change' => $method === 'debt' ? 0 : ($paid - $total),
                 'payment_method' => $method,
             ]);
+
+            if ($method === 'debt') {
+                Debt::create([
+                    'sale_id' => $sale->id,
+                    'customer_name' => $data['customer_name'],
+                    'total_amount' => $total,
+                    'remaining_amount' => $total - $paid,
+                    'status' => ($total - $paid) <= 0 ? 'paid' : 'unpaid',
+                    'due_date' => $data['due_date'] ?? null,
+                ]);
+            }
 
             foreach ($saleItems as $item) {
                 $sale->items()->create($item);
@@ -94,6 +110,7 @@ class SaleService
             $methodLabel = match ($method) {
                 'qris' => 'QRIS',
                 'transfer' => 'Transfer',
+                'debt' => 'Hutang',
                 default => 'Tunai',
             };
             $totalLabel = 'Rp ' . number_format((float) $total, 0, ',', '.');

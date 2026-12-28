@@ -19,7 +19,9 @@ class StoreSaleRequest extends FormRequest
             'items.*.quantity' => 'required|integer|min:1',
             'paid' => 'required|numeric|min:0',
             'discount' => 'nullable|numeric|min:0',
-            'payment_method' => 'nullable|string|in:cash,qris,transfer',
+            'payment_method' => 'nullable|string|in:cash,qris,transfer,debt',
+            'customer_name' => 'required_if:payment_method,debt|nullable|string|max:255',
+            'due_date' => 'nullable|date|after_or_equal:today',
         ];
     }
 

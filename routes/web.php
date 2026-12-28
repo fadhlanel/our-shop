@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CategoryController;
+use App\Http\Controllers\DebtController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ExpenseController;
 use App\Http\Controllers\InventoryController;
@@ -46,7 +47,8 @@ Route::middleware('auth')->group(function () {
     // Route::post('/purchases', [PurchaseController::class, 'store'])->name('purchases.store');
     // Route::post('/suppliers', [SupplierController::class, 'store'])->name('suppliers.store');
 
-    Route::get('/reports', [ReportController::class, 'index'])->name('reports.index');
+    Route::get('/debts', [DebtController::class, 'index'])->name('debts.index');
+    Route::post('/debts/{debt}/pay', [DebtController::class, 'pay'])->name('debts.pay');
     Route::get('/reports/export', [ReportController::class, 'exportCsv'])->name('reports.export');
     Route::get('/reports/print', [ReportController::class, 'printReport'])->name('reports.print');
     Route::post('/expenses', [ExpenseController::class, 'store'])->name('expenses.store');

@@ -27,7 +27,10 @@ const methods = [
     { value: 'cash', label: 'Tunai' },
     { value: 'qris', label: 'QRIS' },
     { value: 'transfer', label: 'Transfer' },
+    { value: 'debt', label: 'Hutang' },
 ];
+const customerName = ref('');
+const dueDate = ref('');
 const quickCash = [
     { label: '50 rb', amount: 50000 },
     { label: '100 rb', amount: 100000 },
@@ -59,8 +62,13 @@ const paid = computed(() => {
     return Number.isFinite(raw) && raw > 0 ? raw : 0;
 });
 const change = computed(() => paid.value - total.value);
-const canSubmit = computed(() => cart.value.length > 0 && !form.processing && (paymentMethod.value !== 'cash' || paid.value >= total.value));
-const formError = computed(() => form.errors.items || form.errors.paid || form.errors.discount || form.errors.payment_method || form.errors.error || '');
+const canSubmit = computed(() => {
+    if (!cart.value.length || form.processing) return false;
+    if (paymentMethod.value === 'cash' && paid.value < total.value) return false;
+    if (paymentMethod.value === 'debt' && !customerName.value.trim()) return false;
+    return true;
+});
+const formError = computed(() => form.errors.items || form.errors.paid || form.errors.discount || form.errors.payment_method || form.errors.customer_name || form.errors.due_date || form.errors.error || '');
 
 function showNotice(message) {
     notice.value = message;
@@ -181,11 +189,17 @@ function submit() {
         showNotice('Nominal pembayaran kurang dari total belanja.');
         return;
     }
+    if (paymentMethod.value === 'debt' && !customerName.value.trim()) {
+        showNotice('Nama pelanggan wajib diisi untuk transaksi hutang.');
+        return;
+    }
 
     form.items = cart.value.map((line) => ({ product_id: line.product_id, quantity: line.quantity }));
     form.discount = discount.value;
-    form.paid = paymentMethod.value === 'cash' ? paid.value : total.value;
+    form.paid = paymentMethod.value === 'cash' ? paid.value : 0;
     form.payment_method = paymentMethod.value;
+    form.customer_name = paymentMethod.value === 'debt' ? customerName.value.trim() : null;
+    form.due_date = paymentMethod.value === 'debt' ? dueDate.value : null;
 
     form.post('/sales', {
         preserveScroll: true,
@@ -195,9 +209,11 @@ function submit() {
             discountInput.value = '';
             paidInput.value = '';
             paymentMethod.value = 'cash';
+            customerName.value = '';
+            dueDate.value = '';
             search.value = '';
             activeCategory.value = 'all';
-            form.reset('items', 'discount', 'paid', 'payment_method');
+            form.reset('items', 'discount', 'paid', 'payment_method', 'customer_name', 'due_date');
             form.clearErrors();
             nextTick(() => searchInput.value?.focus());
         },
@@ -411,7 +427,7 @@ onBeforeUnmount(() => clearTimeout(noticeTimer));
                     <p class="text-[24px] font-bold leading-8 tracking-tight text-primary tabular-nums">{{ formatRupiah(total) }}</p>
                 </div>
 
-                <div class="mt-3 grid grid-cols-3 gap-2" role="group" aria-label="Metode pembayaran">
+                <div class="mt-3 grid grid-cols-4 gap-2" role="group" aria-label="Metode pembayaran">
                     <button
                         v-for="method in methods"
                         :key="method.value"
@@ -421,6 +437,29 @@ onBeforeUnmount(() => clearTimeout(noticeTimer));
                         :aria-pressed="paymentMethod === method.value"
                         @click="paymentMethod = method.value"
                     >{{ method.label }}</button>
+                </div>
+
+                <div v-if="paymentMethod === 'debt'" class="mt-3 space-y-2">
+                    <div>
+                        <label for="customer-name" class="text-[11px] font-semibold text-slate-700">Nama Pelanggan / Peminjam <span class="text-red-600">*</span></label>
+                        <input
+                            id="customer-name"
+                            v-model="customerName"
+                            type="text"
+                            placeholder="Contoh: Budi Santoso"
+                            class="mt-1 h-11 w-full rounded-lg border border-line bg-white px-3 text-sm font-semibold text-slate-900 placeholder:font-normal placeholder:text-slate-400 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                            @input="form.clearErrors('customer_name')"
+                        />
+                    </div>
+                    <div>
+                        <label for="due-date" class="text-[11px] font-semibold text-slate-700">Jatuh Tempo (Opsional)</label>
+                        <input
+                            id="due-date"
+                            v-model="dueDate"
+                            type="date"
+                            class="mt-1 h-11 w-full rounded-lg border border-line bg-white px-3 text-sm font-semibold text-slate-900 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                        />
+                    </div>
                 </div>
 
                 <div v-if="paymentMethod === 'cash'" class="mt-3">
