@@ -11,6 +11,7 @@ class Debt extends Model
 
     protected $casts = [
         'paid_at' => 'datetime',
+        'due_date' => 'date',
     ];
 
     public function sale(): BelongsTo

@@ -1,11 +1,10 @@
 <script setup>
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue';
-import { Head, router } from '@inertiajs/vue3';
+import { Head, Link, router } from '@inertiajs/vue3';
 import AppLayout from '../../layouts/AppLayout.vue';
 import Pagination from '../../components/Pagination.vue';
-import StatusBadge from '../../components/StatusBadge.vue';
 import { usePageLoading } from '../../composables/usePageLoading.js';
-import { formatDate, formatDateTime, formatDateTimeLong, formatRupiah } from '../../lib/format.js';
+import { formatDate, formatDateTime, formatRupiah } from '../../lib/format.js';
 
 const props = defineProps({
     sales: { type: Object, required: true },
@@ -14,7 +13,6 @@ const props = defineProps({
         default: () => ({ search: '', date: '', cashier: '' }),
     },
     cashiers: { type: Array, default: () => [] },
-    selectedSale: { type: Object, default: null },
 });
 
 const loading = usePageLoading();
@@ -79,20 +77,8 @@ function resetFilters() {
     fetchHistory();
 }
 
-function selectSale(sale) {
-    fetchHistory({ invoice: sale.invoice_number }, { page: props.sales.current_page > 1 ? props.sales.current_page : null });
-}
-
 function goToPage(page) {
     fetchHistory({}, { page });
-}
-
-function isSelected(sale) {
-    return props.selectedSale?.id === sale.id;
-}
-
-function receiptUrl(sale) {
-    return `/sales/${sale.id}/receipt`;
 }
 
 onBeforeUnmount(() => clearTimeout(searchTimer));
@@ -167,7 +153,7 @@ onBeforeUnmount(() => clearTimeout(searchTimer));
             </div>
         </section>
 
-        <div class="mt-4 grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(300px,0.85fr)]">
+        <div class="mt-4 grid grid-cols-1 items-start gap-4">
             <!-- Transaction table -->
             <section class="rounded-xl border border-line bg-white p-5 shadow-card" aria-labelledby="history-table-heading">
                 <h2 id="history-table-heading" class="sr-only">Daftar Transaksi</h2>
@@ -205,29 +191,24 @@ onBeforeUnmount(() => clearTimeout(searchTimer));
                             <tr
                                 v-for="sale in sales.data"
                                 :key="sale.id"
-                                class="border-b border-slate-100 transition-colors last:border-0"
-                                :class="isSelected(sale) ? 'bg-primary-soft/50' : 'hover:bg-slate-50/70'"
+                                class="border-b border-slate-100 transition-colors last:border-0 hover:bg-slate-50/70"
                             >
                                 <td class="py-3.5 pr-3">
-                                    <button
-                                        type="button"
+                                    <Link
+                                        :href="`/sales/${sale.id}`"
                                         class="text-left font-mono text-[11.5px] font-semibold text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
                                         :aria-label="`Lihat detail transaksi ${sale.invoice_number}`"
-                                        @click="selectSale(sale)"
-                                    >{{ sale.invoice_number }}</button>
+                                    >{{ sale.invoice_number }}</Link>
                                 </td>
                                 <td class="whitespace-nowrap px-3 py-3.5 text-slate-700 tabular-nums">{{ formatDateTime(sale.created_at) }}</td>
                                 <td class="whitespace-nowrap px-3 py-3.5 text-slate-800">{{ sale.cashier_name }}</td>
                                 <td class="whitespace-nowrap px-3 py-3.5 text-slate-700">{{ sale.payment_label }}</td>
                                 <td class="whitespace-nowrap px-3 py-3.5 text-right font-semibold text-slate-900 tabular-nums">{{ formatRupiah(sale.total) }}</td>
                                 <td class="whitespace-nowrap py-3 pl-3 text-right">
-                                    <button
-                                        type="button"
-                                        class="inline-flex min-h-11 items-center justify-center rounded-lg px-3 text-[11.5px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
-                                        :class="isSelected(sale) ? 'bg-primary text-white' : 'text-primary hover:bg-primary-soft'"
-                                        :aria-pressed="isSelected(sale)"
-                                        @click="selectSale(sale)"
-                                    >Detail</button>
+                                    <Link
+                                        :href="`/sales/${sale.id}`"
+                                        class="inline-flex min-h-11 items-center justify-center rounded-lg px-3 text-[11.5px] font-semibold text-primary hover:bg-primary-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+                                    >Detail</Link>
                                 </td>
                             </tr>
                         </tbody>
@@ -245,77 +226,6 @@ onBeforeUnmount(() => clearTimeout(searchTimer));
                     @change="goToPage"
                 />
             </section>
-
-            <!-- Detail panel -->
-            <aside class="rounded-xl border border-line bg-white p-5 shadow-card" aria-labelledby="sale-detail-heading" aria-live="polite">
-                <div class="flex items-center justify-between gap-2">
-                    <h2 id="sale-detail-heading" class="text-[16px] font-semibold text-slate-900">Detail Transaksi</h2>
-                    <StatusBadge v-if="selectedSale" tone="blue">{{ selectedSale.status }}</StatusBadge>
-                </div>
-
-                <div v-if="!selectedSale" class="mt-4 flex flex-col items-center justify-center rounded-xl border border-dashed border-line bg-slate-50/60 px-4 py-12 text-center">
-                    <span class="material-symbols-outlined text-4xl text-slate-400" aria-hidden="true">receipt</span>
-                    <p class="mt-2 text-sm font-semibold text-slate-800">Belum ada transaksi dipilih.</p>
-                    <p class="mt-1 max-w-[240px] text-xs leading-5 text-slate-500">Pilih salah satu transaksi di tabel untuk melihat rincian dan mencetak ulang struk.</p>
-                </div>
-
-                <template v-else>
-                    <div class="mt-3.5 rounded-lg bg-slate-100 p-4">
-                        <p class="break-words font-mono text-xs font-semibold leading-5 text-slate-900">{{ selectedSale.invoice_number }}</p>
-                        <p class="mt-1 text-[11px] leading-4 text-slate-600">
-                            {{ formatDateTimeLong(selectedSale.created_at) }} • Kasir: {{ selectedSale.cashier_name }}
-                        </p>
-
-                        <div class="my-3 border-t border-dashed border-slate-300"></div>
-
-                        <ul class="space-y-2">
-                            <li v-for="item in selectedSale.items" :key="item.id" class="flex items-start justify-between gap-3 text-[11.5px] leading-4">
-                                <span class="min-w-0 text-slate-800">
-                                    {{ item.product_name }}
-                                    <span class="whitespace-nowrap text-slate-500">({{ item.quantity }} {{ item.unit }})</span>
-                                </span>
-                                <span class="shrink-0 font-medium text-slate-900 tabular-nums">{{ formatRupiah(item.subtotal) }}</span>
-                            </li>
-                        </ul>
-
-                        <div class="my-3 border-t border-dashed border-slate-300"></div>
-
-                        <dl class="space-y-1.5 text-[11px] leading-4">
-                            <div v-if="selectedSale.discount > 0" class="flex items-center justify-between gap-3">
-                                <dt class="text-slate-600">SUBTOTAL</dt>
-                                <dd class="text-slate-700 tabular-nums">{{ formatRupiah(selectedSale.subtotal) }}</dd>
-                            </div>
-                            <div v-if="selectedSale.discount > 0" class="flex items-center justify-between gap-3">
-                                <dt class="text-slate-600">DISKON</dt>
-                                <dd class="text-red-700 tabular-nums">− {{ formatRupiah(selectedSale.discount) }}</dd>
-                            </div>
-                            <div class="flex items-center justify-between gap-3">
-                                <dt class="font-bold uppercase tracking-wide text-slate-900">Total</dt>
-                                <dd class="font-bold text-slate-900 tabular-nums">{{ formatRupiah(selectedSale.total) }}</dd>
-                            </div>
-                            <div class="flex items-center justify-between gap-3">
-                                <dt class="uppercase tracking-wide text-slate-600">{{ selectedSale.payment_label }}</dt>
-                                <dd class="text-slate-800 tabular-nums">{{ formatRupiah(selectedSale.paid) }}</dd>
-                            </div>
-                            <div class="flex items-center justify-between gap-3">
-                                <dt class="font-semibold uppercase tracking-wide text-primary">Kembalian</dt>
-                                <dd class="font-semibold text-primary tabular-nums">{{ formatRupiah(selectedSale.change) }}</dd>
-                            </div>
-                        </dl>
-                    </div>
-
-                    <a
-                        :href="receiptUrl(selectedSale)"
-                        target="_blank"
-                        rel="noopener"
-                        class="mt-4 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 text-xs font-semibold text-white transition-colors hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
-                    >
-                        <span class="material-symbols-outlined text-base" aria-hidden="true">print</span>
-                        Cetak Ulang Struk
-                    </a>
-                    <p class="mt-2 text-center text-[10.5px] leading-4 text-slate-500">Struk terbuka di tab baru dan siap dicetak.</p>
-                </template>
-            </aside>
         </div>
     </AppLayout>
 </template>

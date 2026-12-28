@@ -11,7 +11,14 @@ const props = defineProps({
 
 defineOptions({ layout: false });
 
-const form = useForm({ items: [], discount: 0, paid: 0, payment_method: 'cash' });
+const form = useForm({
+    items: [],
+    discount: 0,
+    paid: 0,
+    payment_method: 'cash',
+    customer_name: null,
+    due_date: null,
+});
 const search = ref('');
 const activeCategory = ref('all');
 const cart = ref([]);

@@ -31,6 +31,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/sales', [SaleController::class, 'store'])->name('sales.store');
     Route::get('/sales/history', [SaleHistoryController::class, 'index'])->name('sales.history');
     Route::get('/sales/{sale}/receipt', [SaleHistoryController::class, 'receipt'])->name('sales.receipt');
+    Route::get('/sales/{sale}', [SaleHistoryController::class, 'show'])->name('sales.show');
 
     Route::get('/products', [ProductController::class, 'index'])->name('products.index');
     Route::get('/products/create', [ProductController::class, 'create'])->name('products.create');
@@ -43,12 +44,14 @@ Route::middleware('auth')->group(function () {
     Route::get('/inventory', [InventoryController::class, 'index'])->name('inventory.index');
     Route::post('/inventory/movements', [InventoryController::class, 'storeMovement'])->name('inventory.movements.store');
 
-    // Route::get('/purchases', [PurchaseController::class, 'index'])->name('purchases.index');
-    // Route::post('/purchases', [PurchaseController::class, 'store'])->name('purchases.store');
-    // Route::post('/suppliers', [SupplierController::class, 'store'])->name('suppliers.store');
+    Route::get('/purchases', [PurchaseController::class, 'index'])->name('purchases.index');
+    Route::post('/purchases', [PurchaseController::class, 'store'])->name('purchases.store');
+    Route::post('/suppliers', [SupplierController::class, 'store'])->name('suppliers.store');
 
     Route::get('/debts', [DebtController::class, 'index'])->name('debts.index');
     Route::post('/debts/{debt}/pay', [DebtController::class, 'pay'])->name('debts.pay');
+
+    Route::get('/reports', [ReportController::class, 'index'])->name('reports.index');
     Route::get('/reports/export', [ReportController::class, 'exportCsv'])->name('reports.export');
     Route::get('/reports/print', [ReportController::class, 'printReport'])->name('reports.print');
     Route::post('/expenses', [ExpenseController::class, 'store'])->name('expenses.store');

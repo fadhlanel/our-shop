@@ -199,13 +199,20 @@ class PosWorkflowTest extends TestCase
         ])->assertSessionHasErrors('paid');
 
         $this->actingAs($owner)
-            ->get('/sales/history?invoice='.urlencode($sale->invoice_number))
+            ->get('/sales/history')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Sales/History')
-                ->where('selectedSale.invoice_number', $sale->invoice_number)
-                ->where('selectedSale.items.0.product_name', $product->name)
-                ->where('selectedSale.change', 57000));
+                ->where('sales.data.0.invoice_number', $sale->invoice_number));
+
+        $this->actingAs($owner)
+            ->get("/sales/{$sale->id}")
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Sales/Show')
+                ->where('sale.invoice_number', $sale->invoice_number)
+                ->where('items.0.product_name', $product->name)
+                ->where('sale.change', 57000));
 
         $this->actingAs($owner)->get("/sales/{$sale->id}/receipt")
             ->assertOk()

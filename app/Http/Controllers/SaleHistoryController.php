@@ -47,21 +47,10 @@ class SaleHistoryController extends Controller
                 'status' => 'Lunas',
             ]);
 
-        $selectedId = null;
-        if ($request->filled('invoice')) {
-            $selectedId = Sale::where('invoice_number', $request->query('invoice'))->value('id');
-        }
-        if (!$selectedId) {
-            $selectedId = $sales->first()['id'] ?? null;
-        }
-
-        $selectedSale = $selectedId ? Sale::with(['items.product:id,unit', 'user:id,name'])->find($selectedId) : null;
-
         return Inertia::render('Sales/History', [
             'sales' => $sales,
             'filters' => $filters,
             'cashiers' => User::orderBy('name')->get(['id', 'name']),
-            'selectedSale' => $selectedSale ? $this->presentSale($selectedSale) : null,
         ]);
     }
 
@@ -75,29 +64,31 @@ class SaleHistoryController extends Controller
         ]);
     }
 
-    private function presentSale(Sale $sale): array
+    public function show(Sale $sale): Response
     {
-        return [
-            'id' => $sale->id,
-            'invoice_number' => $sale->invoice_number,
-            'created_at' => $sale->created_at?->toIso8601String(),
-            'cashier_name' => $sale->user?->name ?? '-',
-            'payment_method' => $sale->payment_method,
-            'payment_label' => Format::paymentLabel($sale->payment_method),
-            'subtotal' => (float) $sale->subtotal,
-            'discount' => (float) $sale->discount,
-            'total' => (float) $sale->total,
-            'paid' => (float) $sale->paid,
-            'change' => (float) $sale->change,
-            'status' => 'Lunas',
+        $sale->load(['items.product:id,unit', 'user:id,name']);
+
+        return Inertia::render('Sales/Show', [
+            'sale' => [
+                'id' => $sale->id,
+                'invoice_number' => $sale->invoice_number,
+                'created_at' => $sale->created_at?->toIso8601String(),
+                'cashier_name' => $sale->user?->name ?? '-',
+                'payment_method' => $sale->payment_method,
+                'payment_label' => Format::paymentLabel($sale->payment_method),
+                'subtotal' => (float) $sale->subtotal,
+                'discount' => (float) $sale->discount,
+                'total' => (float) $sale->total,
+                'paid' => (float) $sale->paid,
+                'change' => (float) $sale->change,
+            ],
             'items' => $sale->items->map(fn ($item) => [
-                'id' => $item->id,
                 'product_name' => $item->product_name,
                 'quantity' => $item->quantity,
                 'unit' => $item->product?->unit ?? 'pcs',
                 'unit_price' => (float) $item->unit_price,
                 'subtotal' => (float) $item->subtotal,
             ]),
-        ];
+        ]);
     }
 }
