@@ -1,66 +1,163 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Our Shop
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Aplikasi Point of Sale (POS) dan manajemen toko sembako berbasis Laravel, Inertia.js, Vue 3, dan Tailwind CSS.
 
-## About Laravel
+Our Shop membantu toko mengelola transaksi kasir, produk, stok, pembelian, supplier, laporan penjualan, pengeluaran, pengguna, dan pengaturan toko dalam satu aplikasi.
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+## Fitur
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+- Autentikasi pengguna dan status akun aktif/nonaktif
+- Dashboard ringkasan penjualan, produk, kategori, dan stok menipis
+- Kasir POS dengan pembayaran tunai, QRIS, dan transfer
+- Nomor transaksi otomatis: `TRX-YYYYMMDD-NN`
+- Manajemen produk, kategori, harga, barcode, dan stok
+- Mutasi stok masuk, keluar, penyesuaian, penjualan, dan pembelian
+- Manajemen pembelian dan supplier
+- Riwayat transaksi dengan filter tanggal, nomor transaksi, dan kasir
+- Detail transaksi dan cetak ulang struk thermal 58mm
+- Laporan harian, mingguan, dan bulanan
+- Ekspor laporan ke PDF dan CSV
+- Pencatatan pengeluaran operasional
+- Manajemen pengguna dan role
+- Pengaturan nama toko, alamat, kontak, dan footer struk
+- Riwayat aktivitas pengguna
+- Responsive UI dengan keyboard focus dan empty/loading/error state
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+## Teknologi
 
-## Learning Laravel
+- PHP 8.2+
+- Laravel 13
+- Inertia.js
+- Vue 3 Composition API
+- Tailwind CSS 3
+- Vite
+- SQLite untuk development
+- PHPUnit
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+## Persyaratan
 
-You may also try the [Laravel Bootcamp](https://bootcamp.laravel.com), where you will be guided through building a modern Laravel application from scratch.
+Pastikan sudah terpasang:
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+- PHP 8.2 atau lebih baru
+- Composer
+- Node.js 20+ dan npm
+- SQLite atau database kompatibel Laravel
 
-## Laravel Sponsors
+## Instalasi
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
+Clone repository:
 
-### Premium Partners
+```bash
+git clone https://github.com/fadhlanel/our-shop.git
+cd our-shop
+```
 
-- **[Vehikl](https://vehikl.com/)**
-- **[Tighten Co.](https://tighten.co)**
-- **[WebReinvent](https://webreinvent.com/)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel/)**
-- **[Cyber-Duck](https://cyber-duck.co.uk)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Jump24](https://jump24.co.uk)**
-- **[Redberry](https://redberry.international/laravel/)**
-- **[Active Logic](https://activelogic.com)**
-- **[byte5](https://byte5.de)**
-- **[OP.GG](https://op.gg)**
+Install dependency:
 
-## Contributing
+```bash
+composer install
+npm install
+```
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+Buat file environment:
 
-## Code of Conduct
+```bash
+cp .env.example .env
+php artisan key:generate
+```
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+Siapkan database SQLite:
 
-## Security Vulnerabilities
+```bash
+mkdir -p database
+touch database/database.sqlite
+```
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+Jalankan migration:
 
-## License
+```bash
+php artisan migrate
+```
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+Opsional: isi data demo lokal:
+
+```bash
+php artisan db:seed --class=DemoSeeder
+```
+
+Build asset frontend:
+
+```bash
+npm run build
+```
+
+Jalankan aplikasi:
+
+```bash
+php artisan serve --host=127.0.0.1 --port=8000
+```
+
+Buka [http://127.0.0.1:8000](http://127.0.0.1:8000).
+
+Untuk development dengan hot reload, jalankan Vite di terminal terpisah:
+
+```bash
+npm run dev
+```
+
+## Akun Demo
+
+Semua akun demo menggunakan password `password`.
+
+| Username | Role |
+|---|---|
+| `owner` | Owner |
+| `rina.owner` | Owner |
+| `budi.admin` | Admin |
+| `dewi.kasir` | Kasir |
+
+Seeder demo hanya untuk development lokal. Jangan gunakan password demo di production.
+
+## Testing
+
+Jalankan seluruh test:
+
+```bash
+php artisan test
+```
+
+Test mencakup autentikasi, halaman utama, produk, kategori, stok, penjualan, pembelian, supplier, laporan, pengeluaran, struk, pengguna, dan pengaturan toko.
+
+## Struktur Utama
+
+```text
+app/
+├── Http/Controllers/       # Controller aplikasi
+├── Http/Requests/          # Validasi request
+├── Models/                 # Model Eloquent
+├── Services/               # Logika stok, penjualan, pembelian, aktivitas
+└── Support/                # Formatter dan helper domain
+
+resources/js/
+├── components/             # Komponen Vue reusable
+├── layouts/                # Layout aplikasi
+├── pages/                  # Halaman Inertia/Vue
+└── lib/                    # Utility frontend
+
+database/
+├── migrations/             # Struktur database
+└── seeders/                # Data demo lokal
+```
+
+## Catatan Produksi
+
+- Salin `.env.example` ke environment production, lalu isi secret sendiri.
+- Jangan commit file `.env` atau database berisi data pelanggan.
+- Ganti seluruh password akun demo.
+- Jalankan `php artisan migrate --force` saat deploy.
+- Jalankan `npm run build` sebelum aplikasi dilayani.
+- Konfigurasikan `APP_DEBUG=false`.
+
+## Lisensi
+
+Proyek ini menggunakan lisensi MIT.
