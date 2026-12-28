@@ -11,8 +11,19 @@ export default {
     ],
     theme: {
         extend: {
+            colors: {
+                primary: {
+                    DEFAULT: '#1e40af',
+                    hover: '#1e3a8a',
+                    soft: '#eff6ff',
+                },
+                line: '#e0e6ed',
+            },
             fontFamily: {
-                sans: ['Figtree', ...defaultTheme.fontFamily.sans],
+                sans: ['Inter', ...defaultTheme.fontFamily.sans],
+            },
+            boxShadow: {
+                card: '0 1px 2px 0 rgb(15 23 42 / 0.03)',
             },
         },
     },
