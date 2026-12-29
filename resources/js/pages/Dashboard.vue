@@ -26,10 +26,23 @@ const hasSalesInRange = computed(() => series.value.some((point) => point.total 
 const maxTotal = computed(() => Math.max(...series.value.map((point) => point.total), 1));
 const totalRange = computed(() => series.value.reduce((sum, point) => sum + point.total, 0));
 
-function barHeight(point) {
-    if (!point.total) return '2px';
-    return `${Math.max(10, Math.round((point.total / maxTotal.value) * 156))}px`;
-}
+const chartPoints = computed(() => {
+    const s = series.value;
+    if (!s.length) return '';
+    const width = 1000;
+    const height = 200;
+    const padding = 20;
+    const usableWidth = width - (padding * 2);
+    const usableHeight = height - (padding * 2);
+
+    return s.map((point, i) => {
+        const x = padding + (i * (usableWidth / (s.length - 1 || 1)));
+        const y = (height - padding) - ((point.total / maxTotal.value) * usableHeight);
+        return `${x},${y}`;
+    }).join(' ');
+});
+
+const chartPath = computed(() => `M ${chartPoints.value}`);
 
 function showValue(index) {
     if (range.value === '7') return true;
@@ -110,24 +123,17 @@ function stockTone(product) {
                 </div>
 
                 <div v-else class="mt-5">
-                    <div class="flex items-end" :class="range === '7' ? 'gap-2 sm:gap-4' : 'gap-1'" role="img" :aria-label="`${chartTitle}. Total ${formatRupiah(totalRange)}.`">
-                        <div v-for="(point, index) in series" :key="point.date" class="flex min-w-0 flex-1 flex-col items-center">
-                            <div class="flex h-[188px] w-full flex-col items-center justify-end">
-                                <span
-                                    v-if="showValue(index)"
-                                    class="mb-1.5 whitespace-nowrap text-[10px] font-medium text-slate-600 sm:text-[11px]"
-                                >{{ formatCompactRupiah(point.total) }}</span>
-                                <div
-                                    class="w-full rounded-t-md transition-colors"
-                                    :class="[point.total > 0 ? 'bg-[#bcc6e7] hover:bg-[#a7b5df]' : 'bg-slate-100', range === '30' ? 'max-w-[22px]' : 'max-w-[46px]']"
-                                    :style="{ height: barHeight(point) }"
-                                    :title="`${point.full_label}: ${formatRupiah(point.total)}`"
-                                ></div>
-                            </div>
-                            <span
-                                class="mt-2 h-4 whitespace-nowrap text-[10px] font-medium sm:text-[11px]"
-                                :class="point.is_today ? 'text-primary' : 'text-slate-600'"
-                            >{{ showLabel(index) ? point.label : '' }}</span>
+                    <div class="relative h-[240px] w-full pt-8">
+                        <svg viewBox="0 0 1000 240" class="h-full w-full overflow-visible" preserveAspectRatio="none">
+                            <line x1="0" y1="220" x2="1000" y2="220" stroke="#e2e8f0" stroke-width="1" />
+                            <path :d="chartPath" fill="none" stroke="#3b82f6" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+                            <g v-for="(point, index) in series" :key="'dot-'+index">
+                                <circle v-if="point.total > 0 || range === '7'" :cx="20 + (index * (960 / (series.length - 1 || 1)))" :cy="220 - ((point.total / maxTotal) * 200)" r="4" class="fill-white stroke-primary stroke-[2px]" />
+                                <text v-if="showValue(index)" :x="20 + (index * (960 / (series.length - 1 || 1)))" :y="210 - ((point.total / maxTotal) * 200)" text-anchor="middle" class="fill-slate-600 text-[24px] font-semibold">{{ formatCompactRupiah(point.total) }}</text>
+                            </g>
+                        </svg>
+                        <div class="mt-2 flex justify-between px-[10px]">
+                            <span v-for="(point, index) in series" :key="'lbl-'+index" class="text-[10px] font-medium sm:text-[11px]" :class="[point.is_today ? 'text-primary' : 'text-slate-500', showLabel(index) ? '' : 'invisible']">{{ point.label }}</span>
                         </div>
                     </div>
                     <table class="sr-only">

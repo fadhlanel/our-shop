@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Models\ActivityLog;
 use App\Models\Category;
+use App\Models\Debt;
 use App\Models\Expense;
 use App\Models\Product;
 use App\Models\Purchase;
@@ -248,6 +249,22 @@ class DemoSeeder extends Seeder
         }
 
         $latestSale = Sale::latest('id')->first();
+
+        foreach ([['Budi Santoso', 0], ['Siti Aminah', 1], ['Joko Widodo', 2]] as [$customer, $index]) {
+            $total = (float) $products[$index]->sell_price * 2;
+            $sale = Sale::create([
+                'user_id' => $dewi->id, 'invoice_number' => 'TRX-DEMO-DEBT-'.$index,
+                'subtotal' => $total, 'discount' => 0, 'total' => $total,
+                'paid' => 0, 'change' => 0, 'payment_method' => 'debt',
+            ]);
+            Debt::create([
+                'sale_id' => $sale->id, 'customer_name' => $customer,
+                'total_amount' => $total, 'remaining_amount' => $index === 0 ? 0 : $total,
+                'status' => $index === 0 ? 'paid' : 'unpaid',
+                'due_date' => $today->copy()->addDays(7), 'paid_at' => $index === 0 ? now() : null,
+            ]);
+        }
+
         $logRows = [
             [$owner->id, 'sale.completed', 'menyelesaikan transaksi '.($latestSale?->invoice_number ?? 'TRX'), 'Aktivitas Transaksi • Total Rp '.number_format((float) ($latestSale?->total ?? 0), 0, ',', '.').' ('.($latestSale?->payment_method === 'qris' ? 'QRIS' : ($latestSale?->payment_method === 'transfer' ? 'Transfer' : 'Tunai')).')', $today->copy()->setTime(19, 32)],
             [$owner->id, 'stock.adjustment', 'mengubah stok Telur Ayam Negeri 1kg', 'Perubahan Stok • Penyesuaian -2 kg (Telur pecah saat bongkar)', $today->copy()->setTime(11, 45)],

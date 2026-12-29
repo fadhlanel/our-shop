@@ -5,6 +5,7 @@ namespace Database\Seeders;
 use App\Models\Role;
 use App\Models\User;
 use Illuminate\Database\Seeder;
+use Database\Seeders\DemoSeeder;
 
 class DatabaseSeeder extends Seeder
 {
@@ -19,5 +20,7 @@ class DatabaseSeeder extends Seeder
             'email' => 'owner@example.com',
             'password' => 'password',
         ]);
+
+        $this->call(DemoSeeder::class);
     }
 }
