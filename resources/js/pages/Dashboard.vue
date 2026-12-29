@@ -106,7 +106,7 @@ function stockTone(product) {
                 <div v-if="!hasSalesInRange" class="mt-5 flex min-h-[240px] flex-col items-center justify-center rounded-lg border border-dashed border-line bg-slate-50/60 p-6 text-center">
                     <span class="material-symbols-outlined text-3xl text-slate-400" aria-hidden="true">bar_chart</span>
                     <p class="mt-2 text-sm font-medium text-slate-700">Belum ada penjualan pada {{ range === '7' ? '7' : '30' }} hari terakhir.</p>
-                    <p class="mt-1 text-xs text-slate-500">Grafik akan terisi setelah transaksi kasir tersimpan.</p>
+                    <p class="mt-1 text-xs text-slate-500">Grafik akan terisi setelah transaksi penjualan tersimpan.</p>
                 </div>
 
                 <div v-else class="mt-5">
@@ -166,7 +166,7 @@ function stockTone(product) {
                 <Link
                     href="/purchases"
                     class="mt-4 inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-primary-soft px-4 text-[13px] font-semibold text-primary transition-colors hover:bg-blue-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
-                >Buat Pembelian ke Supplier</Link>
+                >Catat Pembelian / Scan Struk</Link>
             </section>
         </div>
 
@@ -180,7 +180,7 @@ function stockTone(product) {
             <div v-if="!recentSales.length" class="mt-3 flex flex-col items-center justify-center rounded-lg border border-dashed border-line bg-slate-50/60 px-4 py-10 text-center">
                 <span class="material-symbols-outlined text-3xl text-slate-400" aria-hidden="true">receipt_long</span>
                 <p class="mt-2 text-sm font-medium text-slate-700">Belum ada transaksi.</p>
-                <p class="mt-1 text-xs text-slate-500">Transaksi yang diselesaikan di Kasir akan tampil di sini.</p>
+                <p class="mt-1 text-xs text-slate-500">Transaksi penjualan yang selesai akan tampil di sini.</p>
             </div>
 
             <div v-else class="mt-3 overflow-x-auto">
@@ -189,7 +189,7 @@ function stockTone(product) {
                         <tr class="border-b border-line text-[11px] font-medium text-slate-500">
                             <th scope="col" class="py-2.5 pr-3 font-medium">No. Transaksi</th>
                             <th scope="col" class="px-3 py-2.5 font-medium">Waktu</th>
-                            <th scope="col" class="px-3 py-2.5 font-medium">Kasir</th>
+                            <th scope="col" class="px-3 py-2.5 font-medium">Pemilik</th>
                             <th scope="col" class="px-3 py-2.5 font-medium">Item</th>
                             <th scope="col" class="px-3 py-2.5 font-medium">Metode</th>
                             <th scope="col" class="px-3 py-2.5 text-right font-medium">Total</th>

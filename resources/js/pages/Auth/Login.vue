@@ -62,7 +62,7 @@ function submit() {
                     {{ store.name }}
                 </h1>
                 <p class="mt-2 text-[13px] leading-5 text-slate-600">
-                    Masuk dengan akun kasir atau owner untuk memulai sesi
+                    Masuk dengan akun owner untuk memulai sesi
                 </p>
             </div>
 
@@ -80,7 +80,7 @@ function submit() {
                             autocomplete="username"
                             autocapitalize="none"
                             spellcheck="false"
-                            placeholder="Contoh: rina.owner"
+                            placeholder="Contoh: owner"
                             class="min-h-11 w-full rounded-lg border py-2.5 pl-10 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 disabled:opacity-60"
                             :class="inputClass(Boolean(usernameError))"
                             :aria-invalid="Boolean(usernameError)"

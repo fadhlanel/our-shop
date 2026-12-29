@@ -15,7 +15,6 @@ use App\Models\User;
 use App\Services\ReceiptScanner;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Hash;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
@@ -96,9 +95,9 @@ class PosWorkflowTest extends TestCase
         $this->post('/logout')->assertRedirect('/login');
         $this->assertGuest();
 
-        $cashier = Role::where('name', 'cashier')->firstOrFail();
+        $ownerRole = Role::where('name', 'owner')->firstOrFail();
         User::create([
-            'role_id' => $cashier->id,
+            'role_id' => $ownerRole->id,
             'name' => 'Akun Nonaktif',
             'username' => 'nonaktif',
             'email' => 'nonaktif@example.com',
@@ -322,59 +321,36 @@ class PosWorkflowTest extends TestCase
                 ->where('stats.expensesCount', 1));
     }
 
-    public function test_store_settings_and_user_management_apply_guards(): void
+    public function test_store_settings_and_single_owner_account(): void
     {
         $owner = $this->owner();
-        $cashierRole = Role::where('name', 'cashier')->firstOrFail();
-        $adminRole = Role::where('name', 'admin')->firstOrFail();
+        $this->assertSame(1, User::count());
+        $this->assertSame(1, Role::count());
 
         $this->actingAs($owner)->from('/settings')->post('/settings/store', [
             'name' => 'Toko Sembako Berkah Jaya',
             'address_contact' => 'Jl. Pasar Baru No. 18, Bandung',
-            'receipt_footer' => 'Thermal 58mm — Terima kasih sudah berbelanja',
+            'receipt_footer' => 'Terima kasih sudah berbelanja',
         ])->assertRedirect('/settings')->assertSessionHasNoErrors();
         $this->assertDatabaseHas('store_settings', ['name' => 'Toko Sembako Berkah Jaya']);
 
         $this->actingAs($owner)->get('/settings')
-            ->assertInertia(fn (Assert $page) => $page->where('storeSetting.address_contact', 'Jl. Pasar Baru No. 18, Bandung'));
-
-        $this->actingAs($owner)->from('/settings')->post('/users', [
-            'name' => 'Dewi Lestari',
-            'username' => 'dewi.kasir',
-            'role_id' => $cashierRole->id,
-            'password' => 'rahasia123',
-            'is_active' => true,
-        ])->assertRedirect('/settings')->assertSessionHasNoErrors();
-        $dewi = User::where('username', 'dewi.kasir')->firstOrFail();
-        $this->assertTrue(Hash::check('rahasia123', $dewi->password));
-
-        $this->actingAs($owner)->from('/settings')->put("/users/{$dewi->id}", [
-            'name' => 'Dewi Lestari',
-            'username' => 'dewi.kasir',
-            'role_id' => $adminRole->id,
-            'password' => null,
-            'is_active' => false,
-        ])->assertRedirect('/settings')->assertSessionHasNoErrors();
-        $dewi->refresh();
-        $this->assertSame($adminRole->id, $dewi->role_id);
-        $this->assertFalse($dewi->is_active);
-        $this->assertTrue(Hash::check('rahasia123', $dewi->password));
-
-        $this->actingAs($owner)->from('/settings')->put("/users/{$owner->id}", [
-            'name' => $owner->name,
-            'username' => $owner->username,
-            'role_id' => $owner->role_id,
-            'password' => null,
-            'is_active' => false,
-        ])->assertSessionHasErrors('is_active');
-        $this->assertTrue($owner->fresh()->is_active);
-
-        $this->actingAs($owner)->get('/settings')
+            ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Settings/Index')
-                ->has('users', 2)
-                ->has('roles', 3)
-                ->has('activityLogs'));
+                ->where('storeSetting.address_contact', 'Jl. Pasar Baru No. 18, Bandung')
+                ->has('activityLogs')
+                ->missing('users')
+                ->missing('roles'));
+
+        $this->actingAs($owner)->from('/settings')->post('/users', [
+            'name' => 'Karyawan Baru',
+            'username' => 'karyawan.baru',
+            'role_id' => $owner->role_id,
+            'password' => 'rahasia123',
+            'is_active' => true,
+        ])->assertNotFound();
+        $this->assertSame(1, User::count());
     }
 
     public function test_multi_unit_purchase_updates_weighted_average_and_sale_uses_unit_conversion(): void

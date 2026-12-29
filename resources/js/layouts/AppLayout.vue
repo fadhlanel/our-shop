@@ -21,10 +21,11 @@ const navigation = [
     { label: 'Kasir', href: '/sales', icon: 'point_of_sale' },
     { label: 'Produk & Kategori', href: '/products', icon: 'inventory_2' },
     { label: 'Stok & Inventaris', href: '/inventory', icon: 'warehouse', dot: true },
+    { label: 'Pembelian & Supplier', href: '/purchases', icon: 'shopping_cart' },
     { label: 'Hutang Piutang', href: '/debts', icon: 'account_balance_wallet' },
     { label: 'Riwayat Transaksi', href: '/sales/history', icon: 'receipt_long' },
     { label: 'Laporan & Biaya', href: '/reports', icon: 'bar_chart' },
-    { label: 'Pengguna & Toko', href: '/settings', icon: 'settings' },
+    { label: 'Pengaturan Toko', href: '/settings', icon: 'settings' },
 ];
 
 const currentPath = computed(() => page.url.split('?')[0]);
@@ -35,6 +36,7 @@ function isActive(href) {
     if (href === '/sales') return path === '/sales';
     if (href === '/sales/history') return path.startsWith('/sales/history');
     if (href === '/products') return path === '/products' || path.startsWith('/products/');
+    if (href === '/purchases') return path === '/purchases' || path.startsWith('/purchases/');
     return path === href;
 }
 
@@ -105,7 +107,7 @@ onBeforeUnmount(() => {
                     </span>
                     <div class="min-w-0 flex-1">
                         <p class="truncate text-[13px] font-semibold leading-5 text-slate-900">{{ user?.name ?? '-' }}</p>
-                        <p class="truncate text-[11px] leading-4 text-slate-500">{{ user?.role_label ?? 'Pengguna' }} • Aktif</p>
+                        <p class="truncate text-[11px] leading-4 text-slate-500">{{ user?.role_label ?? 'Pemilik' }} • Aktif</p>
                     </div>
                     <button
                         type="button"
@@ -169,7 +171,7 @@ onBeforeUnmount(() => {
                             </span>
                             <div class="min-w-0 flex-1">
                                 <p class="truncate text-[13px] font-semibold leading-5 text-slate-900">{{ user?.name ?? '-' }}</p>
-                                <p class="truncate text-[11px] leading-4 text-slate-500">{{ user?.role_label ?? 'Pengguna' }} • Aktif</p>
+                                <p class="truncate text-[11px] leading-4 text-slate-500">{{ user?.role_label ?? 'Pemilik' }} • Aktif</p>
                             </div>
                             <button
                                 type="button"

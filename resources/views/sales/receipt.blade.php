@@ -80,7 +80,7 @@
             <dd>{{ $sale->created_at?->format('d/m/Y H:i') }} WIB</dd>
         </dl>
         <dl class="meta">
-            <dt>Kasir</dt>
+            <dt>Pemilik</dt>
             <dd>{{ $sale->user?->name ?? '-' }}</dd>
         </dl>
         <dl class="meta">

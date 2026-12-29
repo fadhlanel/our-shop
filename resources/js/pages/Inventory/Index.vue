@@ -1,6 +1,6 @@
 <script setup>
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue';
-import { Head, router, useForm } from '@inertiajs/vue3';
+import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import AppLayout from '../../layouts/AppLayout.vue';
 import ModalDialog from '../../components/ModalDialog.vue';
 import Pagination from '../../components/Pagination.vue';
@@ -224,14 +224,13 @@ onBeforeUnmount(() => clearTimeout(searchTimer));
                 <span class="material-symbols-outlined text-base" aria-hidden="true">remove</span>
                 Stok Keluar
             </button>
-            <button
-                type="button"
-                class="inline-flex min-h-11 items-center justify-center gap-1 rounded-lg bg-primary px-4 text-[13px] font-semibold text-white transition-colors hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
-                @click="openModal('in')"
+            <Link
+                href="/purchases"
+                class="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg bg-primary px-4 text-[13px] font-semibold text-white transition-colors hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
             >
-                <span class="material-symbols-outlined text-base" aria-hidden="true">add</span>
-                Stok Masuk
-            </button>
+                <span class="material-symbols-outlined text-base" aria-hidden="true">receipt_long</span>
+                Pembelian / Scan Struk
+            </Link>
         </template>
 
         <!-- Low stock banner -->

@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Models\Sale;
 use App\Models\StoreSetting;
-use App\Models\User;
 use App\Support\Format;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -17,7 +16,6 @@ class SaleHistoryController extends Controller
         $filters = [
             'search' => trim((string) $request->query('search', '')),
             'date' => (string) $request->query('date', ''),
-            'cashier' => (string) $request->query('cashier', ''),
         ];
 
         $query = Sale::with('user:id,name')->withCount('items');
@@ -28,10 +26,6 @@ class SaleHistoryController extends Controller
         if ($filters['date'] !== '' && preg_match('/^\d{4}-\d{2}-\d{2}$/', $filters['date'])) {
             $query->whereDate('created_at', $filters['date']);
         }
-        if ($filters['cashier'] !== '') {
-            $query->where('user_id', $filters['cashier']);
-        }
-
         $sales = $query->latest()->latest('id')
             ->paginate(8)
             ->withQueryString()
@@ -50,7 +44,6 @@ class SaleHistoryController extends Controller
         return Inertia::render('Sales/History', [
             'sales' => $sales,
             'filters' => $filters,
-            'cashiers' => User::orderBy('name')->get(['id', 'name']),
         ]);
     }
 

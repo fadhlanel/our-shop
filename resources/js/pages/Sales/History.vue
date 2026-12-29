@@ -10,16 +10,14 @@ const props = defineProps({
     sales: { type: Object, required: true },
     filters: {
         type: Object,
-        default: () => ({ search: '', date: '', cashier: '' }),
+        default: () => ({ search: '', date: '' }),
     },
-    cashiers: { type: Array, default: () => [] },
 });
 
 const loading = usePageLoading();
 const filterState = reactive({
     search: props.filters.search ?? '',
     date: props.filters.date ?? '',
-    cashier: String(props.filters.cashier ?? ''),
 });
 
 watch(
@@ -27,13 +25,12 @@ watch(
     (next) => {
         if (document.activeElement?.id !== 'history-search') filterState.search = next.search ?? '';
         filterState.date = next.date ?? '';
-        filterState.cashier = String(next.cashier ?? '');
     },
     { deep: true },
 );
 
 const hasActiveFilters = computed(() => Boolean(
-    filterState.search.trim() || filterState.date || filterState.cashier,
+    filterState.search.trim() || filterState.date,
 ));
 
 function cleanParams(source) {
@@ -73,7 +70,6 @@ function resetFilters() {
     clearTimeout(searchTimer);
     filterState.search = '';
     filterState.date = '';
-    filterState.cashier = '';
     fetchHistory();
 }
 
@@ -89,7 +85,7 @@ onBeforeUnmount(() => clearTimeout(searchTimer));
     <AppLayout title="Riwayat Transaksi">
         <!-- Filters -->
         <section class="rounded-xl border border-line bg-white p-5 shadow-card" aria-label="Filter riwayat transaksi" :aria-busy="loading">
-            <div class="grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1fr)]">
+            <div class="grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
                 <div>
                     <label for="history-search" class="mb-1.5 block text-[11px] font-semibold text-slate-800">Cari Nomor Transaksi</label>
                     <div class="relative">
@@ -117,19 +113,6 @@ onBeforeUnmount(() => clearTimeout(searchTimer));
                         class="min-h-11 w-full rounded-lg border border-line bg-slate-50 px-3 text-xs text-slate-900 focus:border-primary focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary/20"
                         @change="fetchHistory()"
                     />
-                </div>
-
-                <div>
-                    <label for="history-cashier" class="mb-1.5 block text-[11px] font-semibold text-slate-800">Kasir</label>
-                    <select
-                        id="history-cashier"
-                        v-model="filterState.cashier"
-                        class="min-h-11 w-full rounded-lg border border-line bg-slate-50 px-3 text-xs text-slate-900 focus:border-primary focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary/20"
-                        @change="fetchHistory()"
-                    >
-                        <option value="">Semua Kasir</option>
-                        <option v-for="cashier in cashiers" :key="cashier.id" :value="String(cashier.id)">{{ cashier.name }}</option>
-                    </select>
                 </div>
             </div>
 
@@ -162,7 +145,7 @@ onBeforeUnmount(() => clearTimeout(searchTimer));
                     <span class="material-symbols-outlined text-4xl text-slate-400" aria-hidden="true">receipt_long</span>
                     <template v-if="hasActiveFilters">
                         <p class="mt-2 text-sm font-semibold text-slate-800">Transaksi tidak ditemukan.</p>
-                        <p class="mt-1 max-w-sm text-xs leading-5 text-slate-500">Coba kata kunci, tanggal, atau kasir yang berbeda.</p>
+                        <p class="mt-1 max-w-sm text-xs leading-5 text-slate-500">Coba kata kunci atau tanggal yang berbeda.</p>
                         <button
                             type="button"
                             class="mt-4 inline-flex min-h-11 items-center justify-center rounded-lg border border-line bg-white px-4 text-xs font-semibold text-slate-700 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
@@ -181,7 +164,7 @@ onBeforeUnmount(() => clearTimeout(searchTimer));
                             <tr class="border-b border-line text-[11px] font-medium text-slate-500">
                                 <th scope="col" class="py-3 pr-3 font-medium">No. Transaksi</th>
                                 <th scope="col" class="px-3 py-3 font-medium">Tanggal &amp; Jam</th>
-                                <th scope="col" class="px-3 py-3 font-medium">Kasir</th>
+                                <th scope="col" class="px-3 py-3 font-medium">Pemilik</th>
                                 <th scope="col" class="px-3 py-3 font-medium">Metode</th>
                                 <th scope="col" class="px-3 py-3 text-right font-medium">Total</th>
                                 <th scope="col" class="py-3 pl-3 text-right font-medium">Aksi</th>

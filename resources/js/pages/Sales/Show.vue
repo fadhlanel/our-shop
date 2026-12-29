@@ -28,7 +28,7 @@ const props = defineProps({
                 <div class="flex flex-wrap items-start justify-between gap-3 border-b border-line pb-4">
                     <div>
                         <p class="font-mono text-sm font-semibold text-slate-900">{{ sale.invoice_number }}</p>
-                        <p class="mt-1 text-xs text-slate-500">{{ formatDateTimeLong(sale.created_at) }} · Kasir: {{ sale.cashier_name }}</p>
+                        <p class="mt-1 text-xs text-slate-500">{{ formatDateTimeLong(sale.created_at) }} · Pemilik: {{ sale.cashier_name }}</p>
                     </div>
                     <span class="inline-flex rounded-full bg-sky-100 px-2.5 py-1 text-xs font-semibold text-sky-700">{{ sale.payment_label }}</span>
                 </div>

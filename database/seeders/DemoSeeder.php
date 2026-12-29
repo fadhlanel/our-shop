@@ -24,34 +24,17 @@ class DemoSeeder extends Seeder
     {
         mt_srand(20261224);
 
-        $roles = [
-            'owner' => Role::firstOrCreate(['name' => 'owner'], ['description' => 'Pemilik toko']),
-            'admin' => Role::firstOrCreate(['name' => 'admin'], ['description' => 'Pengelola toko']),
-            'cashier' => Role::firstOrCreate(['name' => 'cashier'], ['description' => 'Kasir']),
-        ];
+        $ownerRole = Role::firstOrCreate(['name' => 'owner'], ['description' => 'Pemilik toko']);
 
         $owner = User::where('username', 'owner')->first();
         if ($owner) {
-            $owner->update(['name' => 'Rina Sari', 'role_id' => $roles['owner']->id, 'is_active' => true]);
+            $owner->update(['name' => 'Rina Sari', 'role_id' => $ownerRole->id, 'is_active' => true]);
         } else {
             $owner = User::create([
-                'role_id' => $roles['owner']->id, 'name' => 'Rina Sari', 'username' => 'owner',
+                'role_id' => $ownerRole->id, 'name' => 'Rina Sari', 'username' => 'owner',
                 'email' => 'owner@example.com', 'password' => Hash::make('password'), 'is_active' => true,
             ]);
         }
-
-        $rina = User::firstOrCreate(['username' => 'rina.owner'], [
-            'role_id' => $roles['owner']->id, 'name' => 'Rina Sari',
-            'email' => 'rina@example.com', 'password' => Hash::make('password'), 'is_active' => true,
-        ]);
-        $budi = User::firstOrCreate(['username' => 'budi.admin'], [
-            'role_id' => $roles['admin']->id, 'name' => 'Budi Santoso',
-            'email' => 'budi@example.com', 'password' => Hash::make('password'), 'is_active' => true,
-        ]);
-        $dewi = User::firstOrCreate(['username' => 'dewi.kasir'], [
-            'role_id' => $roles['cashier']->id, 'name' => 'Dewi Lestari',
-            'email' => 'dewi@example.com', 'password' => Hash::make('password'), 'is_active' => true,
-        ]);
 
         StoreSetting::firstOrCreate([], [
             'name' => StoreSetting::DEFAULT_NAME,
@@ -118,7 +101,7 @@ class DemoSeeder extends Seeder
             return;
         }
 
-        $cashiers = [$dewi, $rina, $budi];
+        $cashiers = [$owner];
         $methods = ['cash', 'qris', 'cash', 'transfer'];
         $today = Carbon::today();
 
@@ -200,7 +183,7 @@ class DemoSeeder extends Seeder
             $total = (float) $product->buy_price * $qty;
             $purchase = Purchase::create([
                 'supplier_id' => $suppliers[$supplierIndex]->id,
-                'user_id' => $rina->id,
+                'user_id' => $owner->id,
                 'invoice_number' => $invoice,
                 'purchased_at' => $date->toDateString(),
                 'subtotal' => $total,
@@ -217,7 +200,7 @@ class DemoSeeder extends Seeder
             ]);
             $movement = StockMovement::create([
                 'product_id' => $product->id,
-                'user_id' => $rina->id,
+                'user_id' => $owner->id,
                 'type' => 'purchase',
                 'quantity' => $qty,
                 'stock_after' => $product->stock,
@@ -233,7 +216,7 @@ class DemoSeeder extends Seeder
 
         $adjustment = StockMovement::create([
             'product_id' => $products[3]->id,
-            'user_id' => $budi->id,
+            'user_id' => $owner->id,
             'type' => 'adjustment',
             'quantity' => -2,
             'stock_after' => $products[3]->stock,
@@ -245,10 +228,10 @@ class DemoSeeder extends Seeder
         ]);
 
         $expenses = [
-            [$today->copy()->subDays(2), 'Kemasan', 'Kantong plastik & kertas struk', 250000, $rina],
-            [$today->copy()->subDays(2), 'Utilitas', 'Token listrik toko bulan Desember', 850000, $rina],
-            [$today->copy()->subDays(6), 'Operasional', 'Ongkos bongkar muat beras', 350000, $budi],
-            [$today->copy()->subDays(3), 'Operasional', 'Transportasi belanja ke pasar', 125000, $budi],
+            [$today->copy()->subDays(2), 'Kemasan', 'Kantong plastik & kertas struk', 250000, $owner],
+            [$today->copy()->subDays(2), 'Utilitas', 'Token listrik toko bulan Desember', 850000, $owner],
+            [$today->copy()->subDays(6), 'Operasional', 'Ongkos bongkar muat beras', 350000, $owner],
+            [$today->copy()->subDays(3), 'Operasional', 'Transportasi belanja ke pasar', 125000, $owner],
         ];
         foreach ($expenses as [$date, $category, $description, $amount, $user]) {
             $expense = Expense::create([
@@ -266,12 +249,11 @@ class DemoSeeder extends Seeder
 
         $latestSale = Sale::latest('id')->first();
         $logRows = [
-            [$dewi->id, 'sale.completed', 'menyelesaikan transaksi '.($latestSale?->invoice_number ?? 'TRX'), 'Aktivitas Transaksi • Total Rp '.number_format((float) ($latestSale?->total ?? 0), 0, ',', '.').' ('.($latestSale?->payment_method === 'qris' ? 'QRIS' : ($latestSale?->payment_method === 'transfer' ? 'Transfer' : 'Tunai')).')', $today->copy()->setTime(19, 32)],
-            [$budi->id, 'stock.adjustment', 'mengubah stok Telur Ayam Negeri 1kg', 'Perubahan Stok • Penyesuaian -2 kg (Telur pecah saat bongkar)', $today->copy()->setTime(11, 45)],
-            [$rina->id, 'product.updated', 'memperbarui harga jual Beras Pandan Wangi 5kg', 'Perubahan Data Produk • Rp 72.000 → Rp 74.000', $today->copy()->setTime(9, 15)],
-            [$rina->id, 'purchase.created', 'mencatat pembelian '.($purchasePlan ? 'PO-'.$today->copy()->subDay()->format('Ymd').'-01' : 'PO'), 'Pembelian • 24 karung Beras Pandan Wangi 5kg dari PT Sumber Makmur Jaya', $today->copy()->subDay()->setTime(14, 10)],
-            [$rina->id, 'expense.created', 'mencatat pengeluaran Utilitas', 'Pengeluaran • Rp 850.000 (Token listrik toko bulan Desember)', $today->copy()->subDays(2)->setTime(16, 0)],
-            [$budi->id, 'user.created', 'menambahkan pengguna Dewi Lestari', 'Manajemen Pengguna • Role Kasir', $today->copy()->subDays(3)->setTime(10, 20)],
+            [$owner->id, 'sale.completed', 'menyelesaikan transaksi '.($latestSale?->invoice_number ?? 'TRX'), 'Aktivitas Transaksi • Total Rp '.number_format((float) ($latestSale?->total ?? 0), 0, ',', '.').' ('.($latestSale?->payment_method === 'qris' ? 'QRIS' : ($latestSale?->payment_method === 'transfer' ? 'Transfer' : 'Tunai')).')', $today->copy()->setTime(19, 32)],
+            [$owner->id, 'stock.adjustment', 'mengubah stok Telur Ayam Negeri 1kg', 'Perubahan Stok • Penyesuaian -2 kg (Telur pecah saat bongkar)', $today->copy()->setTime(11, 45)],
+            [$owner->id, 'product.updated', 'memperbarui harga jual Beras Pandan Wangi 5kg', 'Perubahan Data Produk • Rp 72.000 → Rp 74.000', $today->copy()->setTime(9, 15)],
+            [$owner->id, 'purchase.created', 'mencatat pembelian '.($purchasePlan ? 'PO-'.$today->copy()->subDay()->format('Ymd').'-01' : 'PO'), 'Pembelian • 24 karung Beras Pandan Wangi 5kg dari PT Sumber Makmur Jaya', $today->copy()->subDay()->setTime(14, 10)],
+            [$owner->id, 'expense.created', 'mencatat pengeluaran Utilitas', 'Pengeluaran • Rp 850.000 (Token listrik toko bulan Desember)', $today->copy()->subDays(2)->setTime(16, 0)],
         ];
         foreach ($logRows as [$userId, $action, $title, $detail, $time]) {
             $log = ActivityLog::create([
