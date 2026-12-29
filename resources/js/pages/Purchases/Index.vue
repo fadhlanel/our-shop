@@ -381,8 +381,8 @@ function submitSupplier() {
 </script>
 
 <template>
-    <Head title="Pembelian & Supplier" />
-    <AppLayout title="Manajemen Pembelian & Supplier">
+    <Head title="Pembelian & Sumber Belanja" />
+    <AppLayout title="Manajemen Pembelian & Sumber Belanja">
         <template #actions>
             <button
                 type="button"
@@ -390,7 +390,7 @@ function submitSupplier() {
                 @click="openSupplierModal"
             >
                 <span class="material-symbols-outlined text-base" aria-hidden="true">add</span>
-                Tambah Supplier
+                Tambah Sumber Belanja
             </button>
             <button
                 type="button"
@@ -415,7 +415,7 @@ function submitSupplier() {
             <form class="mt-5 space-y-5" novalidate @submit.prevent="submitPurchase">
                 <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
                     <div>
-                        <label for="purchase-supplier" class="mb-1.5 block text-[11px] font-semibold text-slate-800">Supplier <span class="font-normal text-slate-500">(opsional)</span></label>
+                        <label for="purchase-supplier" class="mb-1.5 block text-[11px] font-semibold text-slate-800">Sumber belanja <span class="font-normal text-slate-500">(opsional)</span></label>
                         <select
                             id="purchase-supplier"
                             ref="supplierSelect"
@@ -424,7 +424,7 @@ function submitSupplier() {
                             :disabled="purchaseForm.processing"
                             @change="purchaseForm.clearErrors()"
                         >
-                            <option value="">Tanpa supplier / pasar</option>
+                            <option value="">Tanpa nama / beli langsung ke pasar</option>
                             <option v-for="supplier in suppliers" :key="supplier.id" :value="String(supplier.id)">{{ supplier.name }}</option>
                         </select>
                     </div>
@@ -448,7 +448,7 @@ function submitSupplier() {
                             class="min-h-11 w-full rounded-lg border border-line bg-slate-50 px-3 text-[13px] text-slate-900 focus:bg-white focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
                             :disabled="purchaseForm.processing"
                         >
-                            <option value="supplier">Supplier</option>
+                            <option value="supplier">Sales / langganan</option>
                             <option value="market">Pasar / warung</option>
                             <option value="receipt">Scan struk</option>
                             <option value="manual">Input manual</option>
@@ -705,21 +705,21 @@ function submitSupplier() {
             <!-- Suppliers -->
             <section class="rounded-xl border border-line bg-white p-5 shadow-card" aria-labelledby="supplier-list-heading">
                 <div class="flex items-center justify-between gap-2">
-                    <h2 id="supplier-list-heading" class="text-[16px] font-semibold text-slate-900">Daftar Supplier</h2>
-                    <StatusBadge tone="slate">{{ suppliers.length }} Supplier</StatusBadge>
+                    <h2 id="supplier-list-heading" class="text-[16px] font-semibold text-slate-900">Daftar Sumber Belanja</h2>
+                    <StatusBadge tone="slate">{{ suppliers.length }} sumber</StatusBadge>
                 </div>
 
                 <div v-if="!suppliers.length" class="mt-4 flex flex-col items-center justify-center rounded-xl border border-dashed border-line bg-slate-50/60 px-4 py-10 text-center">
                     <span class="material-symbols-outlined text-3xl text-slate-400" aria-hidden="true">local_shipping</span>
-                    <p class="mt-2 text-sm font-semibold text-slate-800">Belum ada supplier.</p>
-                    <p class="mt-1 text-xs text-slate-500">Supplier bersifat opsional. Pembelian pasar tetap bisa dicatat tanpa supplier.</p>
+                    <p class="mt-2 text-sm font-semibold text-slate-800">Belum ada sumber belanja.</p>
+                    <p class="mt-1 text-xs text-slate-500">Nama sumber belanja bersifat opsional. Belanja langsung ke pasar tetap bisa dicatat.</p>
                     <button
                         type="button"
                         class="mt-4 inline-flex min-h-11 items-center justify-center gap-1 rounded-lg bg-primary-soft px-4 text-xs font-semibold text-primary hover:bg-blue-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
                         @click="openSupplierModal"
                     >
                         <span class="material-symbols-outlined text-base" aria-hidden="true">add</span>
-                        Tambah Supplier
+                        Tambah Sumber Belanja
                     </button>
                 </div>
 
@@ -784,7 +784,7 @@ function submitSupplier() {
                                     {{ formatDate(purchase.purchased_at) }}
                                 </td>
                                 <td class="px-3 py-3.5 align-top leading-5">
-                                    <p class="text-slate-800">{{ purchase.supplier_name }}</p>
+                                    <p class="text-slate-800">{{ purchase.supplier_name || (purchase.source === 'market' ? 'Pasar' : 'Beli langsung') }}</p>
                                     <p class="mt-0.5 text-[11px] text-slate-500">
                                         {{ purchase.source_label }} • {{ purchase.items_count }} barang
                                     </p>
@@ -946,10 +946,10 @@ function submitSupplier() {
         </ModalDialog>
 
         <!-- Add supplier modal -->
-        <ModalDialog :open="supplierModalOpen" title="Tambah Supplier" max-width="max-w-md" @close="closeSupplierModal">
+        <ModalDialog :open="supplierModalOpen" title="Tambah Sumber Belanja" max-width="max-w-md" @close="closeSupplierModal">
             <form novalidate @submit.prevent="submitSupplier">
                 <div>
-                    <label for="supplier-name" class="mb-1.5 block text-xs font-semibold text-slate-800">Nama Supplier <span class="text-red-600">*</span></label>
+                    <label for="supplier-name" class="mb-1.5 block text-xs font-semibold text-slate-800">Nama Sumber belanja <span class="text-red-600">*</span></label>
                     <input
                         id="supplier-name"
                         v-model="supplierForm.name"
@@ -984,7 +984,7 @@ function submitSupplier() {
                         id="supplier-address"
                         v-model="supplierForm.address"
                         rows="2"
-                        placeholder="Alamat gudang atau toko supplier"
+                        placeholder="Contoh: nama sales, warung, atau pasar"
                         class="w-full rounded-lg border px-3 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2"
                         :class="supplierForm.errors.address ? 'border-red-300 bg-red-50/40 focus:border-red-500 focus:ring-red-100' : 'border-line bg-white focus:border-primary focus:ring-primary/20'"
                         :disabled="supplierForm.processing"
@@ -1004,7 +1004,7 @@ function submitSupplier() {
                         :disabled="supplierForm.processing"
                     >
                         <span v-if="supplierForm.processing" class="material-symbols-outlined animate-spin text-base" aria-hidden="true">progress_activity</span>
-                        {{ supplierForm.processing ? 'Menyimpan...' : 'Simpan Supplier' }}
+                        {{ supplierForm.processing ? 'Menyimpan...' : 'Simpan Sumber Belanja' }}
                     </button>
                 </div>
             </form>

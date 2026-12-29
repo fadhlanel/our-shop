@@ -22,6 +22,6 @@ class StoreSupplierRequest extends FormRequest
 
     public function messages(): array
     {
-        return ['name.required' => 'Nama supplier wajib diisi.'];
+        return ['name.required' => 'Nama sumber belanja wajib diisi.'];
     }
 }

@@ -28,7 +28,7 @@ class PurchaseController extends Controller
                 'id' => $p->id,
                 'invoice_number' => $p->invoice_number,
                 'purchased_at' => $p->purchased_at?->format('Y-m-d'),
-                'supplier_name' => $p->supplier?->name ?? $p->supplier_name ?? 'Tanpa Supplier',
+                'supplier_name' => $p->supplier?->name ?? $p->supplier_name ?? ($p->source === 'market' ? 'Pasar' : 'Beli langsung'),
                 'subtotal' => (float) $p->subtotal,
                 'discount' => (float) $p->discount,
                 'extra_cost' => (float) $p->extra_cost,
