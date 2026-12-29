@@ -55,6 +55,12 @@ export function formatNumber(value) {
     return numberFormatter.format(toNumber(value));
 }
 
+export function formatQty(value) {
+    const n = toNumber(value);
+    if (Number.isInteger(n)) return numberFormatter.format(n);
+    return n.toLocaleString('id-ID', { maximumFractionDigits: 3 });
+}
+
 export function formatRupiah(value) {
     const n = toNumber(value);
     const sign = n < 0 ? '−' : '';

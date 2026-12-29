@@ -16,7 +16,8 @@ class StoreSaleRequest extends FormRequest
         return [
             'items' => 'required|array|min:1',
             'items.*.product_id' => 'required|integer|exists:products,id',
-            'items.*.quantity' => 'required|integer|min:1',
+            'items.*.product_unit_id' => 'nullable|integer|exists:product_units,id',
+            'items.*.quantity' => 'required|numeric|gt:0',
             'paid' => 'required|numeric|min:0',
             'discount' => 'nullable|numeric|min:0',
             'payment_method' => 'nullable|string|in:cash,qris,transfer,debt',
@@ -30,6 +31,7 @@ class StoreSaleRequest extends FormRequest
         return [
             'items.required' => 'Keranjang masih kosong.',
             'items.min' => 'Keranjang masih kosong.',
+            'items.*.quantity.gt' => 'Jumlah item minimal 1.',
         ];
     }
 }

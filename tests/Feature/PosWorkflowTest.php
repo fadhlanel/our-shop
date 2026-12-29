@@ -12,7 +12,9 @@ use App\Models\StockMovement;
 use App\Models\StoreSetting;
 use App\Models\Supplier;
 use App\Models\User;
+use App\Services\ReceiptScanner;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Hash;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
@@ -373,5 +375,323 @@ class PosWorkflowTest extends TestCase
                 ->has('users', 2)
                 ->has('roles', 3)
                 ->has('activityLogs'));
+    }
+
+    public function test_multi_unit_purchase_updates_weighted_average_and_sale_uses_unit_conversion(): void
+    {
+        $owner = $this->owner();
+        $product = $this->makeProduct([
+            'name' => 'Indomie Goreng',
+            'sku' => 'SKU-MIE-100',
+            'barcode' => null,
+            'unit' => 'bungkus',
+            'buy_price' => 3000,
+            'sell_price' => 3500,
+            'stock' => 10,
+            'minimum_stock' => 5,
+        ]);
+        $dus = $product->units()->create([
+            'name' => 'dus',
+            'conversion_factor' => 40,
+            'is_base' => false,
+            'sell_price' => 120000,
+            'buy_price' => 100000,
+            'is_active' => true,
+        ]);
+
+        $this->actingAs($owner)->from('/purchases')->post('/purchases', [
+            'source' => 'market',
+            'items' => [[
+                'product_id' => $product->id,
+                'product_unit_id' => $dus->id,
+                'quantity' => 1,
+                'buy_price' => 100000,
+            ]],
+            'extra_cost' => 10000,
+            'extra_cost_in_stock' => true,
+        ])->assertRedirect('/purchases')->assertSessionHasNoErrors();
+
+        $purchase = Purchase::with('items')->latest('id')->firstOrFail();
+        $product->refresh();
+        $this->assertSame(100000.0, (float) $purchase->subtotal);
+        $this->assertSame(110000.0, (float) $purchase->total);
+        $this->assertNull($purchase->supplier_id);
+        $this->assertSame(50, $product->stock);
+        $this->assertEqualsWithDelta(2800.0, (float) $product->avg_cost, 0.01);
+        $item = $purchase->items->first();
+        $this->assertSame('dus', $item->unit_name);
+        $this->assertEqualsWithDelta(40.0, (float) $item->conversion_factor, 0.001);
+        $this->assertSame(40, $item->base_quantity);
+        $this->assertSame(1.0, (float) $item->quantity);
+
+        $this->actingAs($owner)->from('/sales')->post('/sales', [
+            'items' => [[
+                'product_id' => $product->id,
+                'product_unit_id' => $dus->id,
+                'quantity' => 1,
+            ]],
+            'paid' => 200000,
+            'payment_method' => 'cash',
+        ])->assertRedirect('/sales')->assertSessionHasNoErrors();
+
+        $sale = Sale::with('items')->latest('id')->firstOrFail();
+        $saleItem = $sale->items->first();
+        $this->assertSame(120000.0, (float) $sale->total);
+        $this->assertSame('dus', $saleItem->unit_name);
+        $this->assertSame(40, $saleItem->base_quantity);
+        $this->assertEqualsWithDelta(2800.0, (float) $saleItem->cost_price, 0.01);
+        $this->assertSame(10, $product->fresh()->stock);
+
+        $this->actingAs($owner)->from('/sales')->post('/sales', [
+            'items' => [[
+                'product_id' => $product->id,
+                'product_unit_id' => $dus->id,
+                'quantity' => 2,
+            ]],
+            'paid' => 500000,
+            'payment_method' => 'cash',
+        ])->assertSessionHasErrors('items');
+        $this->assertSame(10, $product->fresh()->stock);
+
+        $this->actingAs($owner)->get('/reports?period=weekly')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('stats.hpp', 112000)
+                ->where('stats.grossProfit', 8000));
+
+        $this->actingAs($owner)->get("/sales/{$sale->id}/receipt")
+            ->assertOk()
+            ->assertSee('Indomie Goreng')
+            ->assertSee('1 dus');
+    }
+
+    public function test_multi_item_purchase_with_extra_cost_as_expense(): void
+    {
+        $owner = $this->owner();
+        $first = $this->makeProduct([
+            'name' => 'Gula Pasir 1kg',
+            'sku' => 'SKU-GUL-500',
+            'barcode' => null,
+            'buy_price' => 1000,
+            'sell_price' => 1500,
+            'stock' => 5,
+        ]);
+        $second = $this->makeProduct([
+            'name' => 'Tepung 1kg',
+            'sku' => 'SKU-TPG-500',
+            'barcode' => null,
+            'buy_price' => 2000,
+            'sell_price' => 2500,
+            'stock' => 5,
+        ]);
+
+        $this->actingAs($owner)->from('/purchases')->post('/purchases', [
+            'source' => 'market',
+            'note' => 'Belanja pasar pagi',
+            'items' => [
+                ['product_id' => $first->id, 'quantity' => 2, 'buy_price' => 1100],
+                ['product_id' => $second->id, 'quantity' => 3, 'buy_price' => 2000],
+            ],
+            'extra_cost' => 5000,
+            'extra_cost_in_stock' => false,
+        ])->assertRedirect('/purchases')->assertSessionHasNoErrors();
+
+        $purchase = Purchase::with('items')->latest('id')->firstOrFail();
+        $this->assertSame(8200.0, (float) $purchase->subtotal);
+        $this->assertSame(13200.0, (float) $purchase->total);
+        $this->assertSame(2, $purchase->items->count());
+        $this->assertSame(7, $first->fresh()->stock);
+        $this->assertSame(8, $second->fresh()->stock);
+        $this->assertEqualsWithDelta(1028.57, (float) $first->fresh()->avg_cost, 0.01);
+        $this->assertDatabaseHas('expenses', [
+            'category' => 'Operasional',
+            'amount' => 5000,
+        ]);
+
+        $this->actingAs($owner)->get('/purchases')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Purchases/Index')
+                ->where('purchases.0.invoice_number', $purchase->invoice_number)
+                ->where('purchases.0.items_count', 2));
+    }
+
+    public function test_weight_based_eggs_product_supports_grams_pieces_and_purchase_snapshot(): void
+    {
+        $owner = $this->owner();
+
+        $this->actingAs($owner)->from('/products')->post('/products', [
+            'name' => 'Telur Ayam Timbang',
+            'sku' => 'SKU-TLR-900',
+            'barcode' => null,
+            'unit' => 'gram',
+            'stock_mode' => 'weight',
+            'weight_per_piece' => 60,
+            'buy_price' => 28,
+            'sell_price' => 32,
+            'stock' => 0,
+            'minimum_stock' => 1000,
+            'is_active' => true,
+            'units' => [
+                ['name' => 'biji', 'conversion_factor' => 60, 'sell_price' => 2200],
+                ['name' => 'ons', 'conversion_factor' => 100, 'sell_price' => 3500],
+                ['name' => '1/4 ons', 'conversion_factor' => 25, 'sell_price' => 1000],
+                ['name' => 'kg', 'conversion_factor' => 1000, 'sell_price' => 32000],
+            ],
+        ])->assertRedirect('/products')->assertSessionHasNoErrors();
+
+        $product = Product::with('units')->where('sku', 'SKU-TLR-900')->firstOrFail();
+        $this->assertSame('weight', $product->stock_mode);
+        $this->assertSame('gram', $product->unit);
+        $kg = $product->units->firstWhere('name', 'kg');
+        $biji = $product->units->firstWhere('name', 'biji');
+        $ons = $product->units->firstWhere('name', 'ons');
+        $this->assertNotNull($kg);
+        $this->assertNotNull($biji);
+        $this->assertEqualsWithDelta(60.0, (float) $biji->conversion_factor, 0.01);
+        $this->assertTrue((bool) $product->units->firstWhere('is_base', true));
+
+        $this->actingAs($owner)->from('/purchases')->post('/purchases', [
+            'source' => 'market',
+            'items' => [[
+                'product_id' => $product->id,
+                'product_unit_id' => $kg->id,
+                'quantity' => 1,
+                'buy_price' => 28000,
+                'rack_count' => 1,
+                'piece_count' => 16,
+            ]],
+        ])->assertRedirect('/purchases')->assertSessionHasNoErrors();
+
+        $purchase = Purchase::with('items')->latest('id')->firstOrFail();
+        $item = $purchase->items->first();
+        $this->assertSame(1000, $item->base_quantity);
+        $this->assertSame(16, $item->piece_count);
+        $this->assertSame(1, $item->rack_count);
+        $this->assertEqualsWithDelta(62.5, (float) $item->avg_piece_weight, 0.01);
+        $product->refresh();
+        $this->assertSame(1000, $product->stock);
+        $this->assertEqualsWithDelta(28.0, (float) $product->avg_cost, 0.01);
+        $this->assertEqualsWithDelta(62.5, (float) $product->weight_per_piece, 0.01);
+        $this->assertEqualsWithDelta(62.5, (float) $product->units()->where('name', 'biji')->first()->conversion_factor, 0.01);
+
+        // Sell 2 eggs by piece: deducts 2 x 62.5 = 125 grams.
+        $this->actingAs($owner)->from('/sales')->post('/sales', [
+            'items' => [[
+                'product_id' => $product->id,
+                'product_unit_id' => $biji->id,
+                'quantity' => 2,
+            ]],
+            'paid' => 10000,
+            'payment_method' => 'cash',
+        ])->assertRedirect('/sales')->assertSessionHasNoErrors();
+
+        $pieceSale = Sale::with('items')->latest('id')->firstOrFail();
+        $pieceItem = $pieceSale->items->first();
+        $this->assertSame(4400.0, (float) $pieceSale->total);
+        $this->assertSame(125, $pieceItem->base_quantity);
+        $this->assertSame('biji', $pieceItem->unit_name);
+        $this->assertEqualsWithDelta(28.0, (float) $pieceItem->cost_price, 0.01);
+        $this->assertSame(875, $product->fresh()->stock);
+
+        // Sell 1 ons by weight: deducts 100 grams.
+        $this->actingAs($owner)->from('/sales')->post('/sales', [
+            'items' => [[
+                'product_id' => $product->id,
+                'product_unit_id' => $ons->id,
+                'quantity' => 1,
+            ]],
+            'paid' => 5000,
+            'payment_method' => 'cash',
+        ])->assertRedirect('/sales')->assertSessionHasNoErrors();
+        $this->assertSame(775, $product->fresh()->stock);
+
+        // Sell a fractional kg: 0.25 kg = 250 grams.
+        $this->actingAs($owner)->from('/sales')->post('/sales', [
+            'items' => [[
+                'product_id' => $product->id,
+                'product_unit_id' => $kg->id,
+                'quantity' => 0.25,
+            ]],
+            'paid' => 10000,
+            'payment_method' => 'cash',
+        ])->assertRedirect('/sales')->assertSessionHasNoErrors();
+        $fractionSale = Sale::with('items')->latest('id')->firstOrFail();
+        $this->assertSame(250, $fractionSale->items->first()->base_quantity);
+        $this->assertSame(525, $product->fresh()->stock);
+
+        // Negative stock is rejected.
+        $this->actingAs($owner)->from('/sales')->post('/sales', [
+            'items' => [[
+                'product_id' => $product->id,
+                'product_unit_id' => $kg->id,
+                'quantity' => 1,
+            ]],
+            'paid' => 50000,
+            'payment_method' => 'cash',
+        ])->assertSessionHasErrors('items');
+        $this->assertSame(525, $product->fresh()->stock);
+    }
+
+    public function test_receipt_scan_endpoint_returns_review_rows_and_can_be_attached_to_purchase(): void
+    {
+        $owner = $this->owner();
+        $product = $this->makeProduct([
+            'name' => 'Kopi Bubuk',
+            'sku' => 'SKU-KOP-900',
+            'barcode' => null,
+            'buy_price' => 14000,
+            'sell_price' => 16000,
+            'stock' => 4,
+        ]);
+
+        $this->mock(ReceiptScanner::class, function ($mock) use ($product) {
+            $mock->shouldReceive('scan')->once()->andReturn([
+                'text' => "Kopi Bubuk 2 x 14.000 28.000\nTOTAL 28.000",
+                'items' => [[
+                    'name' => 'Kopi Bubuk',
+                    'qty' => 2,
+                    'unitPrice' => 14000,
+                    'subtotal' => 28000,
+                    'raw' => 'Kopi Bubuk 2 x 14.000 28.000',
+                ]],
+            ]);
+            $mock->shouldReceive('matchProduct')->once()->andReturn([
+                'id' => $product->id,
+                'name' => $product->name,
+            ]);
+        });
+
+        $file = UploadedFile::fake()->create('struk.jpg', 20, 'image/jpeg');
+        $scan = $this->actingAs($owner)->post('/purchases/scan', ['receipt' => $file], [
+            'Accept' => 'application/json',
+        ]);
+        $scan->assertOk()
+            ->assertJsonPath('items.0.product_id', $product->id)
+            ->assertJsonPath('items.0.quantity', 2)
+            ->assertJsonPath('items.0.unit_price', 14000);
+
+        $path = $scan->json('receipt_path');
+        $this->assertFileExists(storage_path('app/'.$path));
+
+        try {
+            $this->actingAs($owner)->from('/purchases')->post('/purchases', [
+                'source' => 'receipt',
+                'receipt_path' => $path,
+                'items' => [[
+                    'product_id' => $product->id,
+                    'quantity' => 2,
+                    'buy_price' => 14000,
+                ]],
+            ])->assertRedirect('/purchases')->assertSessionHasNoErrors();
+
+            $purchase = Purchase::latest('id')->firstOrFail();
+            $this->assertSame($path, $purchase->receipt_path);
+            $this->assertSame(6, $product->fresh()->stock);
+
+            $this->actingAs($owner)->get("/purchases/{$purchase->id}/receipt")->assertOk();
+        } finally {
+            @unlink(storage_path('app/'.$path));
+        }
     }
 }

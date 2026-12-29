@@ -24,10 +24,13 @@ class ReportController extends Controller
             'periodLabel' => $report['periodLabel'],
             'stats' => [
                 'omzet' => $report['omzet'],
+                'hpp' => $report['hpp'],
                 'grossProfit' => $report['grossProfit'],
                 'margin' => $report['margin'],
                 'expensesTotal' => $report['expensesTotal'],
                 'expensesCount' => $report['expensesCount'],
+                'purchasesTotal' => $report['purchasesTotal'],
+                'stockValue' => $report['stockValue'],
             ],
             'topProducts' => $report['topProducts'],
             'expenses' => $report['expenses'],
@@ -47,8 +50,11 @@ class ReportController extends Controller
             fputcsv($out, ['Laporan Penjualan & Pengeluaran SembakoPOS']);
             fputcsv($out, ['Periode', $report['periodLabel']]);
             fputcsv($out, ['Total Omzet Penjualan', $report['omzet']]);
+            fputcsv($out, ['Harga Pokok Penjualan (HPP)', $report['hpp']]);
             fputcsv($out, ['Estimasi Keuntungan Kotor', $report['grossProfit']]);
             fputcsv($out, ['Margin Rata-rata (%)', $report['margin']]);
+            fputcsv($out, ['Total Pembelian Stok', $report['purchasesTotal']]);
+            fputcsv($out, ['Nilai Stok Tersisa', $report['stockValue']]);
             fputcsv($out, ['Total Pengeluaran Operasional', $report['expensesTotal']]);
             fputcsv($out, []);
 
@@ -99,11 +105,18 @@ class ReportController extends Controller
 
         $costRow = DB::table('sale_items')
             ->join('sales', 'sales.id', '=', 'sale_items.sale_id')
-            ->join('products', 'products.id', '=', 'sale_items.product_id')
+            ->leftJoin('products', 'products.id', '=', 'sale_items.product_id')
             ->whereBetween('sales.created_at', [$start, $end])
-            ->selectRaw('COALESCE(SUM(products.buy_price * sale_items.quantity), 0) as cost')
+            ->selectRaw('COALESCE(SUM(CASE WHEN sale_items.base_quantity > 0 THEN sale_items.cost_price * sale_items.base_quantity ELSE COALESCE(products.buy_price, 0) * sale_items.quantity END), 0) as cost')
             ->first();
         $cost = (float) ($costRow->cost ?? 0);
+        $purchasesTotal = (float) DB::table('purchases')
+            ->whereBetween('purchased_at', [$start->toDateString(), $end->toDateString()])
+            ->sum('total');
+        $stockValue = (float) DB::table('products')
+            ->where('is_active', true)
+            ->selectRaw('COALESCE(SUM(stock * CASE WHEN avg_cost > 0 THEN avg_cost ELSE buy_price END), 0) as value')
+            ->value('value');
 
         $grossProfit = $omzet - $cost;
         $margin = $omzet > 0 ? round(($grossProfit / $omzet) * 100, 1) : 0;
@@ -131,7 +144,7 @@ class ReportController extends Controller
             ->join('products', 'products.id', '=', 'sale_items.product_id')
             ->whereBetween('sales.created_at', [$start, $end])
             ->groupBy('sale_items.product_id', 'products.name', 'products.unit')
-            ->selectRaw('sale_items.product_id, products.name, products.unit, SUM(sale_items.quantity) as quantity, SUM(sale_items.subtotal) as omzet')
+            ->selectRaw('sale_items.product_id, products.name, products.unit, SUM(CASE WHEN sale_items.base_quantity > 0 THEN sale_items.base_quantity ELSE sale_items.quantity END) as quantity, SUM(sale_items.subtotal) as omzet')
             ->orderByDesc('quantity')
             ->limit(5)
             ->get()
@@ -139,7 +152,7 @@ class ReportController extends Controller
                 'product_id' => $p->product_id,
                 'name' => $p->name,
                 'unit' => $p->unit,
-                'quantity' => (int) $p->quantity,
+                'quantity' => (int) round((float) $p->quantity),
                 'omzet' => (float) $p->omzet,
             ]);
 
@@ -148,6 +161,9 @@ class ReportController extends Controller
             'start' => $start,
             'end' => $end,
             'omzet' => $omzet,
+            'hpp' => $cost,
+            'purchasesTotal' => $purchasesTotal,
+            'stockValue' => $stockValue,
             'grossProfit' => $grossProfit,
             'margin' => $margin,
             'expensesTotal' => $expensesTotal,

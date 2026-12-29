@@ -163,8 +163,12 @@ class DemoSeeder extends Seeder
                     $sale->items()->create([
                         'product_id' => $line['product']->id,
                         'product_name' => $line['product']->name,
+                        'unit_name' => $line['product']->unit,
                         'quantity' => $line['qty'],
+                        'conversion_factor' => 1,
+                        'base_quantity' => $line['qty'],
                         'unit_price' => $line['product']->sell_price,
+                        'cost_price' => $line['product']->buy_price,
                         'subtotal' => $line['line'],
                     ]);
                     $movement = StockMovement::create([
@@ -199,11 +203,15 @@ class DemoSeeder extends Seeder
                 'user_id' => $rina->id,
                 'invoice_number' => $invoice,
                 'purchased_at' => $date->toDateString(),
+                'subtotal' => $total,
                 'total' => $total,
             ]);
             $purchase->items()->create([
                 'product_id' => $product->id,
+                'unit_name' => $product->unit,
                 'quantity' => $qty,
+                'conversion_factor' => 1,
+                'base_quantity' => $qty,
                 'buy_price' => $product->buy_price,
                 'subtotal' => $total,
             ]);

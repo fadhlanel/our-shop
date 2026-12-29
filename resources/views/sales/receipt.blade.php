@@ -95,7 +95,10 @@
                 <li>
                     <div class="item-name">{{ $item->product_name }}</div>
                     <div class="item-line">
-                        <span>{{ $item->quantity }} {{ $item->product?->unit ?? 'pcs' }} × Rp {{ number_format((float) $item->unit_price, 0, ',', '.') }}</span>
+                        @php
+                            $qtyLabel = rtrim(rtrim(number_format((float) $item->quantity, 3, ',', ''), '0'), ',');
+                        @endphp
+                        <span>{{ $qtyLabel }} {{ $item->unit_name ?: ($item->product?->unit ?? 'pcs') }} × Rp {{ number_format((float) $item->unit_price, 0, ',', '.') }}</span>
                         <span>Rp {{ number_format((float) $item->subtotal, 0, ',', '.') }}</span>
                     </div>
                 </li>

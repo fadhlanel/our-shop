@@ -16,9 +16,10 @@ class SaleController extends Controller
 {
     public function create(): Response
     {
-        $products = Product::where('is_active', true)
+        $products = Product::with('units')
+            ->where('is_active', true)
             ->orderBy('name')
-            ->get(['id', 'category_id', 'sku', 'barcode', 'name', 'unit', 'sell_price', 'stock', 'minimum_stock'])
+            ->get()
             ->map(fn (Product $p) => [
                 'id' => $p->id,
                 'category_id' => $p->category_id,
@@ -26,11 +27,20 @@ class SaleController extends Controller
                 'sku' => $p->sku,
                 'barcode' => $p->barcode,
                 'unit' => $p->unit,
+                'stock_mode' => $p->stock_mode ?? 'unit',
+                'weight_per_piece' => $p->weight_per_piece !== null ? (float) $p->weight_per_piece : null,
                 'sell_price' => (float) $p->sell_price,
                 'stock' => $p->stock,
                 'minimum_stock' => $p->minimum_stock,
                 'is_out' => $p->stock <= 0,
                 'is_low' => $p->stock > 0 && $p->stock <= $p->minimum_stock,
+                'units' => $p->units->map(fn ($u) => [
+                    'id' => $u->id,
+                    'name' => $u->name,
+                    'conversion_factor' => (float) $u->conversion_factor,
+                    'sell_price' => (float) $u->sell_price,
+                    'is_base' => $u->is_base,
+                ])->values(),
             ]);
 
         return Inertia::render('Sales/Create', [

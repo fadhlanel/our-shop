@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Category;
 use App\Models\Product;
+use App\Models\Purchase;
 use App\Models\Sale;
 use App\Support\Format;
 use Illuminate\Support\Carbon;
@@ -27,6 +28,15 @@ class DashboardController extends Controller
         $lowStockQuery = Product::where('is_active', true)->whereColumn('stock', '<=', 'minimum_stock');
         $lowStockCount = (clone $lowStockQuery)->count();
         $outOfStockCount = (clone $lowStockQuery)->where('stock', 0)->count();
+
+        $purchasesThisMonth = (float) Purchase::whereBetween('purchased_at', [
+            $today->copy()->startOfMonth()->toDateString(),
+            $today->toDateString(),
+        ])->sum('total');
+        $stockValue = (float) DB::table('products')
+            ->where('is_active', true)
+            ->selectRaw('COALESCE(SUM(stock * CASE WHEN avg_cost > 0 THEN avg_cost ELSE buy_price END), 0) as value')
+            ->value('value');
 
         $growthPercent = $yesterdaySales > 0
             ? round((($salesToday - $yesterdaySales) / $yesterdaySales) * 100, 1)
@@ -103,6 +113,8 @@ class DashboardController extends Controller
                 'growthPercent' => $growthPercent,
                 'yesterdaySales' => $yesterdaySales,
                 'averageTransaction' => $transactionsToday > 0 ? $salesToday / $transactionsToday : 0,
+                'purchasesThisMonth' => $purchasesThisMonth,
+                'stockValue' => $stockValue,
             ],
             'lowStockProducts' => $lowStockProducts,
             'chart' => [

@@ -85,7 +85,7 @@ class SaleHistoryController extends Controller
             'items' => $sale->items->map(fn ($item) => [
                 'product_name' => $item->product_name,
                 'quantity' => $item->quantity,
-                'unit' => $item->product?->unit ?? 'pcs',
+                'unit' => $item->unit_name ?: ($item->product?->unit ?? 'pcs'),
                 'unit_price' => (float) $item->unit_price,
                 'subtotal' => (float) $item->subtotal,
             ]),

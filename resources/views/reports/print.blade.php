@@ -37,7 +37,10 @@
 
     <div class="stats">
         <div class="stat"><span>Total Omzet Penjualan</span><strong>Rp {{ number_format($report['omzet'], 0, ',', '.') }}</strong></div>
+        <div class="stat"><span>Harga Pokok Penjualan (HPP)</span><strong>Rp {{ number_format($report['hpp'], 0, ',', '.') }}</strong></div>
         <div class="stat"><span>Estimasi Keuntungan Kotor</span><strong>Rp {{ number_format($report['grossProfit'], 0, ',', '.') }}</strong></div>
+        <div class="stat"><span>Total Pembelian Stok</span><strong>Rp {{ number_format($report['purchasesTotal'], 0, ',', '.') }}</strong></div>
+        <div class="stat"><span>Nilai Stok Tersisa</span><strong>Rp {{ number_format($report['stockValue'], 0, ',', '.') }}</strong></div>
         <div class="stat"><span>Total Pengeluaran Operasional</span><strong>Rp {{ number_format($report['expensesTotal'], 0, ',', '.') }}</strong></div>
     </div>
     <p class="muted" style="margin-top:10px">Estimasi margin rata-rata {{ number_format($report['margin'], 1, ',', '.') }}% • {{ $report['expensesCount'] }} catatan pengeluaran</p>

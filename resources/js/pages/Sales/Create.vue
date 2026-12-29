@@ -50,10 +50,63 @@ const filteredProducts = computed(() => props.products.filter((product) => {
     const inCategory = activeCategory.value === 'all' || product.category_id === activeCategory.value;
     if (!inCategory) return false;
     if (!normalizedQuery.value) return true;
-    return [product.name, product.sku, product.barcode, product.unit]
+    return [
+        product.name,
+        product.sku,
+        product.barcode,
+        product.unit,
+        ...(product.units ?? []).map((unit) => unit.name),
+    ]
         .filter(Boolean)
         .some((value) => String(value).toLowerCase().includes(normalizedQuery.value));
 }));
+
+function baseUnitFor(product) {
+    const units = product.units ?? [];
+    return units.find((unit) => unit.is_base) ?? units[0] ?? {
+        id: null,
+        name: product.unit,
+        conversion_factor: 1,
+        sell_price: product.sell_price,
+    };
+}
+
+function productOf(line) {
+    return props.products.find((product) => product.id === line.product_id) ?? null;
+}
+
+function baseUsedByProduct(productId) {
+    return cart.value
+        .filter((line) => line.product_id === productId)
+        .reduce((sum, line) => sum + line.quantity * line.conversion_factor, 0);
+}
+
+function maxQuantity(line) {
+    const others = cart.value
+        .filter((item) => item.product_id === line.product_id && item.key !== line.key)
+        .reduce((sum, item) => sum + item.quantity * item.conversion_factor, 0);
+    const conversion = Number(line.conversion_factor) || 1;
+    const available = Math.max(0, line.stock - others);
+    if (line.stock_mode === 'weight') {
+        return Math.floor((available / conversion) * 1000) / 1000;
+    }
+    return Math.floor(available / conversion);
+}
+
+function formatQty(value) {
+    const number = Number(value) || 0;
+    return Number.isInteger(number) ? formatNumber(number) : String(Number(number.toFixed(3))).replace('.', ',');
+}
+
+function stockLabel(product) {
+    return `${formatNumber(product.stock)} ${product.unit}`;
+}
+
+function unitSummary(product) {
+    const units = product.units ?? [];
+    if (units.length <= 1) return product.unit;
+    return units.map((unit) => unit.name).join(', ');
+}
 
 const cartCount = computed(() => cart.value.reduce((sum, line) => sum + line.quantity, 0));
 const subtotal = computed(() => cart.value.reduce((sum, line) => sum + line.price * line.quantity, 0));
@@ -89,26 +142,39 @@ function lineFor(productId) {
     return cart.value.find((line) => line.product_id === productId);
 }
 
-function addToCart(product) {
+function addToCart(product, chosenUnit = null) {
     if (product.stock <= 0) {
         showNotice(`${product.name} sedang habis.`);
         return;
     }
-    const line = lineFor(product.id);
-    if (line) {
-        if (line.quantity >= product.stock) {
-            showNotice(`Stok ${product.name} hanya ${product.stock} ${product.unit}.`);
+    const unit = chosenUnit ?? baseUnitFor(product);
+    const conversion = Number(unit.conversion_factor) || 1;
+    const key = `${product.id}-${unit.id ?? 'base'}`;
+    const existing = cart.value.find((line) => line.key === key);
+    const availableBase = product.stock - baseUsedByProduct(product.id);
+    if (existing) {
+        if (availableBase < conversion) {
+            showNotice(`Stok ${product.name} hanya ${stockLabel(product)}.`);
             return;
         }
-        line.quantity += 1;
+        existing.quantity += 1;
     } else {
+        if (availableBase < conversion) {
+            showNotice(`Stok ${product.name} tidak cukup untuk 1 ${unit.name} (tersisa ${stockLabel(product)}).`);
+            return;
+        }
         cart.value.push({
+            key,
             product_id: product.id,
+            unit_id: unit.id,
             name: product.name,
             sku: product.sku,
-            unit: product.unit,
-            price: product.sell_price,
+            unit: unit.name,
+            conversion_factor: conversion,
+            price: Number(unit.sell_price) || 0,
             stock: product.stock,
+            stock_mode: product.stock_mode ?? 'unit',
+            units: product.units ?? [],
             quantity: 1,
         });
     }
@@ -116,8 +182,9 @@ function addToCart(product) {
 }
 
 function increment(line) {
-    if (line.quantity >= line.stock) {
-        showNotice(`Stok ${line.name} hanya ${line.stock} ${line.unit}.`);
+    const max = maxQuantity(line);
+    if (line.quantity >= max) {
+        showNotice(`Stok ${line.name} hanya ${formatNumber(line.stock)} ${productOf(line)?.unit ?? line.unit}.`);
         return;
     }
     line.quantity += 1;
@@ -128,18 +195,55 @@ function decrement(line) {
 }
 
 function onQtyChange(line, event) {
-    const parsed = Math.floor(Number(event.target.value) || 0);
-    let next = parsed < 1 ? 1 : parsed;
-    if (next > line.stock) {
-        next = line.stock;
-        showNotice(`Maksimal ${line.stock} ${line.unit} untuk ${line.name}.`);
+    const weight = line.stock_mode === 'weight';
+    let next = weight ? Number(event.target.value) : Math.floor(Number(event.target.value) || 0);
+    if (!Number.isFinite(next) || next <= 0) next = weight ? 0.001 : 1;
+    if (!weight) next = Math.max(1, next);
+    const max = maxQuantity(line);
+    if (next > max) {
+        next = Math.max(max, weight ? 0.001 : 1);
+        showNotice(`Maksimal ${formatQty(max)} ${line.unit} untuk ${line.name}.`);
     }
     line.quantity = next;
     event.target.value = next;
 }
 
-function removeLine(productId) {
-    cart.value = cart.value.filter((line) => line.product_id !== productId);
+function changeUnit(line, event) {
+    const unit = (line.units ?? []).find((item) => String(item.id) === String(event.target.value));
+    if (!unit) return;
+    const product = productOf(line);
+    if (!product) return;
+    const conversion = Number(unit.conversion_factor) || 1;
+    const key = `${line.product_id}-${unit.id ?? 'base'}`;
+    const duplicate = cart.value.find((item) => item.key === key && item !== line);
+    if (duplicate) {
+        const available = product.stock - baseUsedByProduct(product.id) - duplicate.quantity * duplicate.conversion_factor;
+        if (available < conversion) {
+            showNotice(`Stok ${product.name} tidak cukup untuk 1 ${unit.name}.`);
+            event.target.value = line.unit_id;
+            return;
+        }
+        duplicate.quantity += line.quantity;
+        cart.value = cart.value.filter((item) => item !== line);
+        return;
+    }
+    const others = cart.value
+        .filter((item) => item.product_id === line.product_id && item.key !== line.key)
+        .reduce((sum, item) => sum + item.quantity * item.conversion_factor, 0);
+    const available = Math.max(0, product.stock - others);
+    const max = line.stock_mode === 'weight'
+        ? Math.floor((available / conversion) * 1000) / 1000
+        : Math.floor(available / conversion);
+    line.key = key;
+    line.unit_id = unit.id;
+    line.unit = unit.name;
+    line.conversion_factor = conversion;
+    line.price = Number(unit.sell_price) || 0;
+    line.quantity = Math.min(Math.max(line.stock_mode === 'weight' ? 0.001 : 1, line.quantity), Math.max(max, line.stock_mode === 'weight' ? 0.001 : 1));
+}
+
+function removeLine(key) {
+    cart.value = cart.value.filter((line) => line.key !== key);
     form.clearErrors();
 }
 
@@ -201,7 +305,11 @@ function submit() {
         return;
     }
 
-    form.items = cart.value.map((line) => ({ product_id: line.product_id, quantity: line.quantity }));
+    form.items = cart.value.map((line) => ({
+        product_id: line.product_id,
+        product_unit_id: line.unit_id,
+        quantity: line.quantity,
+    }));
     form.discount = discount.value;
     form.paid = paymentMethod.value === 'cash' ? paid.value : 0;
     form.payment_method = paymentMethod.value;
@@ -298,15 +406,22 @@ onBeforeUnmount(() => clearTimeout(noticeTimer));
                             v-if="product.is_out || product.is_low"
                             class="shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold leading-none"
                             :class="product.is_out ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-800'"
-                        >{{ product.is_out ? 'Habis' : `Sisa ${product.stock}` }}</span>
+                        >{{ product.is_out ? 'Habis' : `Sisa ${formatNumber(product.stock)} ${product.unit}` }}</span>
                     </div>
-                    <p class="mt-1 font-mono text-[11px] text-slate-500">{{ product.sku }} • {{ product.unit }}</p>
+                    <p class="mt-1 font-mono text-[11px] text-slate-500">{{ product.sku }} • {{ unitSummary(product) }}</p>
                     <div class="mt-3 flex items-end justify-between gap-2">
-                        <p class="text-base font-bold" :class="product.stock > 0 ? 'text-primary' : 'text-slate-400'">{{ formatRupiah(product.sell_price) }}</p>
-                        <p v-if="product.stock > 0" class="text-[11px] text-slate-600">Stok {{ product.stock }}</p>
+                        <p class="text-base font-bold" :class="product.stock > 0 ? 'text-primary' : 'text-slate-400'">
+                            {{ formatRupiah(baseUnitFor(product).sell_price) }}<span class="text-[11px] font-medium text-slate-500"> /{{ baseUnitFor(product).name }}</span>
+                        </p>
+                        <p v-if="product.stock > 0" class="text-[11px] text-slate-600">
+                            Stok {{ stockLabel(product) }}<template v-if="product.stock_mode === 'weight' && product.weight_per_piece"> • ±{{ formatQty(product.weight_per_piece) }} g/biji</template>
+                        </p>
                     </div>
                     <p v-if="lineFor(product.id)" class="mt-2 text-[11px] font-semibold text-primary">
-                        Di keranjang: {{ lineFor(product.id).quantity }} {{ product.unit }}
+                        Di keranjang:
+                        <template v-for="line in cart.filter((item) => item.product_id === product.id)" :key="line.key">
+                            {{ formatQty(line.quantity) }} {{ line.unit }},
+                        </template>
                     </p>
                 </button>
             </div>
@@ -349,7 +464,7 @@ onBeforeUnmount(() => clearTimeout(noticeTimer));
                 </div>
 
                 <ul v-else class="space-y-2.5">
-                    <li v-for="line in cart" :key="line.product_id" class="rounded-xl bg-[#f2f6fd] p-3.5">
+                    <li v-for="line in cart" :key="line.key" class="rounded-xl bg-[#f2f6fd] p-3.5">
                         <div class="flex items-start justify-between gap-2">
                             <div class="min-w-0">
                                 <p class="text-[13px] font-semibold leading-snug text-slate-900">{{ line.name }}</p>
@@ -359,12 +474,24 @@ onBeforeUnmount(() => clearTimeout(noticeTimer));
                                 type="button"
                                 class="-mr-1 -mt-1 inline-flex min-h-11 min-w-9 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-white hover:text-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
                                 :aria-label="`Hapus ${line.name} dari keranjang`"
-                                @click="removeLine(line.product_id)"
+                                @click="removeLine(line.key)"
                             >
                                 <span class="material-symbols-outlined text-lg" aria-hidden="true">close</span>
                             </button>
                         </div>
-                        <div class="mt-2 flex items-center justify-between gap-2">
+                        <div class="mt-2 flex flex-wrap items-center gap-2">
+                            <select
+                                :value="line.unit_id"
+                                class="min-h-11 rounded-lg border border-line bg-white px-2 text-xs font-semibold text-slate-700 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                                :aria-label="`Satuan ${line.name}`"
+                                @change="changeUnit(line, $event)"
+                            >
+                                <option
+                                    v-for="unit in line.units"
+                                    :key="unit.id ?? unit.name"
+                                    :value="unit.id"
+                                >{{ unit.name }} ({{ formatRupiah(unit.sell_price) }})</option>
+                            </select>
                             <div class="flex items-center gap-1">
                                 <button
                                     type="button"
@@ -378,9 +505,10 @@ onBeforeUnmount(() => clearTimeout(noticeTimer));
                                 <input
                                     :value="line.quantity"
                                     type="number"
-                                    min="1"
-                                    :max="line.stock"
-                                    inputmode="numeric"
+                                    :min="line.stock_mode === 'weight' ? '0.001' : '1'"
+                                    :step="line.stock_mode === 'weight' ? 'any' : '1'"
+                                    :max="maxQuantity(line)"
+                                    :inputmode="line.stock_mode === 'weight' ? 'decimal' : 'numeric'"
                                     class="h-11 w-10 rounded-lg border border-transparent bg-transparent text-center text-sm font-semibold text-slate-900 tabular-nums focus:border-primary focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary/20"
                                     :aria-label="`Jumlah ${line.name}`"
                                     @change="onQtyChange(line, $event)"
@@ -388,7 +516,7 @@ onBeforeUnmount(() => clearTimeout(noticeTimer));
                                 <button
                                     type="button"
                                     class="inline-flex min-h-11 min-w-9 items-center justify-center rounded-lg border border-line bg-white text-slate-700 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:cursor-not-allowed disabled:opacity-40"
-                                    :disabled="line.quantity >= line.stock"
+                                    :disabled="line.quantity >= maxQuantity(line)"
                                     :aria-label="`Tambah jumlah ${line.name}`"
                                     @click="increment(line)"
                                 >

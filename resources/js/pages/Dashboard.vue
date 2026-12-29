@@ -12,6 +12,7 @@ const props = defineProps({
         default: () => ({
             salesToday: 0, transactionsToday: 0, products: 0, categoriesCount: 0, lowStock: 0,
             outOfStockCount: 0, belowMinCount: 0, growthPercent: null, averageTransaction: 0,
+            purchasesThisMonth: 0, stockValue: 0,
         }),
     },
     lowStockProducts: { type: Array, default: () => [] },
@@ -67,11 +68,13 @@ function stockTone(product) {
 <template>
     <Head title="Dashboard" />
     <AppLayout title="Dashboard Ringkasan">
-        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
             <StatCard label="Penjualan Hari Ini" :value="formatRupiah(summary.salesToday)" :sub="growth" :sub-tone="growthTone" icon="payments" icon-tone="text-primary" />
             <StatCard label="Total Transaksi" :value="`${formatNumber(summary.transactionsToday)} Transaksi`" :sub="`Rata-rata ${formatRupiah(summary.averageTransaction)} / struk`" icon="receipt_long" icon-tone="text-primary" />
             <StatCard label="Total Produk Aktif" :value="`${formatNumber(summary.products)} Produk`" :sub="`Dalam ${summary.categoriesCount} kategori sembako`" icon="inventory_2" icon-tone="text-primary" />
             <StatCard label="Stok Menipis" :value="`${formatNumber(summary.lowStock)} Barang`" :sub="`${summary.outOfStockCount} barang habis, ${summary.belowMinCount} di bawah batas`" icon="warning_amber" icon-tone="text-amber-600" tone="amber" />
+            <StatCard label="Pembelian Stok Bulan Ini" :value="formatRupiah(summary.purchasesThisMonth)" :sub="`Total belanja stok bulan berjalan`" icon="shopping_cart" icon-tone="text-primary" />
+            <StatCard label="Nilai Stok Tersisa" :value="formatRupiah(summary.stockValue)" :sub="`Stok aktif × HPP rata-rata`" icon="warehouse" icon-tone="text-primary" />
         </div>
 
         <div class="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">

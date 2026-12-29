@@ -12,7 +12,7 @@ const props = defineProps({
     periodLabel: { type: String, default: '' },
     stats: {
         type: Object,
-        default: () => ({ omzet: 0, grossProfit: 0, margin: 0, expensesTotal: 0, expensesCount: 0 }),
+        default: () => ({ omzet: 0, hpp: 0, grossProfit: 0, margin: 0, expensesTotal: 0, expensesCount: 0, purchasesTotal: 0, stockValue: 0 }),
     },
     topProducts: { type: Array, default: () => [] },
     expenses: { type: Array, default: () => [] },
@@ -127,7 +127,7 @@ function submitExpense() {
         </div>
 
         <!-- Stats -->
-        <div class="mt-4 grid grid-cols-1 gap-4 md:grid-cols-3">
+        <div class="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
             <StatCard
                 label="Total Omzet Penjualan"
                 :value="formatRupiah(stats.omzet)"
@@ -135,10 +135,28 @@ function submitExpense() {
                 tone="primary"
             />
             <StatCard
+                label="Harga Pokok Penjualan (HPP)"
+                :value="formatRupiah(stats.hpp)"
+                :sub="`Modal barang terjual, rata-rata tertimbang`"
+                tone="slate"
+            />
+            <StatCard
                 label="Estimasi Keuntungan Kotor"
                 :value="formatRupiah(stats.grossProfit)"
                 :sub="`Margin rata-rata ${formatDecimal(stats.margin)}%`"
                 tone="primary"
+            />
+            <StatCard
+                label="Total Pembelian Stok"
+                :value="formatRupiah(stats.purchasesTotal)"
+                :sub="`Pembelian pada periode ${periodLabel}`"
+                tone="slate"
+            />
+            <StatCard
+                label="Nilai Stok Tersisa"
+                :value="formatRupiah(stats.stockValue)"
+                :sub="`Stok aktif × HPP rata-rata saat ini`"
+                tone="slate"
             />
             <StatCard
                 label="Total Pengeluaran Operasional"

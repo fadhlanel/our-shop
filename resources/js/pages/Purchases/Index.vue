@@ -5,7 +5,7 @@ import AppLayout from '../../layouts/AppLayout.vue';
 import ModalDialog from '../../components/ModalDialog.vue';
 import StatusBadge from '../../components/StatusBadge.vue';
 import { usePageLoading } from '../../composables/usePageLoading.js';
-import { formatDate, formatRupiah } from '../../lib/format.js';
+import { formatDate, formatQty, formatRupiah, todayInput } from '../../lib/format.js';
 
 const props = defineProps({
     suppliers: { type: Array, default: () => [] },
@@ -20,35 +20,338 @@ const supplierSelect = ref(null);
 
 const purchaseForm = useForm({
     supplier_id: '',
-    product_id: '',
-    quantity: '',
+    supplier_name: '',
+    purchased_at: todayInput(),
+    source: 'supplier',
+    note: '',
+    discount: '',
+    extra_cost: '',
+    extra_cost_in_stock: false,
+    receipt_path: null,
+    items: [],
 });
 
-const selectedProduct = computed(() => props.products.find((p) => String(p.id) === String(purchaseForm.product_id)) || null);
-const quantityNumber = computed(() => {
-    const parsed = Number(purchaseForm.quantity);
-    return Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : 0;
-});
-const totalPreview = computed(() => (selectedProduct.value?.buy_price ?? 0) * quantityNumber.value);
-
-function submitPurchase() {
-    purchaseForm.transform((data) => ({
-        supplier_id: data.supplier_id === '' ? null : Number(data.supplier_id),
-        product_id: data.product_id === '' ? null : Number(data.product_id),
-        quantity: data.quantity === '' ? null : Number(data.quantity),
-    })).post('/purchases', {
-        preserveScroll: true,
-        onSuccess: () => {
-            purchaseForm.reset('product_id', 'quantity');
-            purchaseForm.clearErrors();
-        },
-    });
+let rowSeq = 0;
+function newRow(initial = {}) {
+    rowSeq += 1;
+    return {
+        uid: rowSeq,
+        product_id: '',
+        unit_id: '',
+        quantity: 1,
+        buy_price: '',
+        rack_count: '',
+        piece_count: '',
+        ...initial,
+    };
 }
+
+const rows = ref([newRow()]);
+
+function productFor(row) {
+    return props.products.find((product) => String(product.id) === String(row.product_id)) ?? null;
+}
+
+function unitsForProduct(product) {
+    if (!product) return [];
+    if (product.units?.length) return product.units;
+    return [{
+        id: null,
+        name: product.unit,
+        conversion_factor: 1,
+        buy_price: product.buy_price,
+        is_base: true,
+    }];
+}
+
+function unitsFor(row) {
+    return unitsForProduct(productFor(row));
+}
+
+function defaultBuyPrice(product, unit) {
+    if (!product) return '';
+    if (unit?.buy_price !== null && unit?.buy_price !== undefined && Number(unit.buy_price) > 0) {
+        return Number(unit.buy_price);
+    }
+    const conversion = Number(unit?.conversion_factor) || 1;
+    return Math.round((Number(product.buy_price) || 0) * conversion * 100) / 100;
+}
+
+function onProductChange(row) {
+    const product = productFor(row);
+    if (!product) {
+        row.unit_id = '';
+        row.buy_price = '';
+        return;
+    }
+    const base = product.units?.find((unit) => unit.is_base) ?? product.units?.[0] ?? null;
+    row.unit_id = base?.id ? String(base.id) : '';
+    row.buy_price = defaultBuyPrice(product, base);
+    if (!row.quantity || Number(row.quantity) <= 0) row.quantity = 1;
+    row.rack_count = '';
+    row.piece_count = '';
+    purchaseForm.clearErrors();
+}
+
+function onUnitChange(row) {
+    const product = productFor(row);
+    const unit = unitsFor(row).find((item) => String(item.id ?? '') === String(row.unit_id ?? ''));
+    if (!product || !unit) return;
+    row.buy_price = defaultBuyPrice(product, unit);
+}
+
+function isWeightRow(row) {
+    return productFor(row)?.stock_mode === 'weight';
+}
+
+function rowConversion(row) {
+    const unit = unitsFor(row).find((item) => String(item.id ?? '') === String(row.unit_id ?? ''));
+    return Number(unit?.conversion_factor) || 1;
+}
+
+function rowBaseQuantity(row) {
+    return Math.round((Number(row.quantity) || 0) * rowConversion(row));
+}
+
+function rowAvgPieceWeight(row) {
+    const pieces = Number(row.piece_count) || 0;
+    const base = rowBaseQuantity(row);
+    if (pieces <= 0 || base <= 0) return null;
+    return Math.round((base / pieces) * 100) / 100;
+}
+
+function rowSubtotal(row) {
+    return (Number(row.buy_price) || 0) * (Number(row.quantity) || 0);
+}
+
+function addRow() {
+    rows.value.push(newRow());
+}
+
+function removeRow(index) {
+    if (rows.value.length === 1) {
+        rows.value.splice(0, 1, newRow());
+        return;
+    }
+    rows.value.splice(index, 1);
+}
+
+const subtotalPreview = computed(() => rows.value.reduce((sum, row) => sum + rowSubtotal(row), 0));
+const discountPreview = computed(() => {
+    const value = Number(purchaseForm.discount) || 0;
+    return Math.min(Math.max(value, 0), subtotalPreview.value);
+});
+const extraCostPreview = computed(() => Math.max(Number(purchaseForm.extra_cost) || 0, 0));
+const totalPreview = computed(() => Math.max(subtotalPreview.value - discountPreview.value + extraCostPreview.value, 0));
+
+const formError = computed(() => {
+    const errors = Object.values(purchaseForm.errors ?? {}).filter(Boolean);
+    return errors[0] ?? '';
+});
 
 function focusPurchaseForm() {
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     purchaseCard.value?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
     nextTick(() => supplierSelect.value?.focus({ preventScroll: true }));
+}
+
+function submitPurchase() {
+    const filledRows = rows.value.filter((row) => row.product_id);
+    if (!filledRows.length) {
+        purchaseForm.setError('items', 'Tambahkan minimal satu barang pembelian.');
+        return;
+    }
+    const invalid = filledRows.find((row) => !(Number(row.quantity) > 0));
+    if (invalid) {
+        purchaseForm.setError('items', 'Jumlah setiap barang harus lebih dari 0.');
+        return;
+    }
+
+    purchaseForm
+        .transform((data) => ({
+            supplier_id: data.supplier_id === '' ? null : Number(data.supplier_id),
+            supplier_name: data.supplier_id === '' && data.supplier_name.trim() !== '' ? data.supplier_name.trim() : null,
+            purchased_at: data.purchased_at || todayInput(),
+            source: data.source || 'manual',
+            note: data.note?.trim() ? data.note.trim() : null,
+            discount: Number(data.discount) || 0,
+            extra_cost: Number(data.extra_cost) || 0,
+            extra_cost_in_stock: Boolean(data.extra_cost_in_stock),
+            receipt_path: data.receipt_path || null,
+            items: filledRows.map((row) => {
+                const unit = unitsFor(row).find((item) => String(item.id ?? '') === String(row.unit_id ?? ''));
+                return {
+                    product_id: Number(row.product_id),
+                    product_unit_id: unit?.id ? Number(unit.id) : null,
+                    quantity: Number(row.quantity),
+                    buy_price: row.buy_price === '' || row.buy_price === null ? null : Number(row.buy_price),
+                    rack_count: row.rack_count === '' || row.rack_count === null ? null : Number(row.rack_count),
+                    piece_count: row.piece_count === '' || row.piece_count === null ? null : Number(row.piece_count),
+                };
+            }),
+        }))
+        .post('/purchases', {
+            preserveScroll: true,
+            onSuccess: () => {
+                rows.value = [newRow()];
+                purchaseForm.reset('supplier_id', 'supplier_name', 'note', 'discount', 'extra_cost', 'extra_cost_in_stock', 'receipt_path');
+                purchaseForm.purchased_at = todayInput();
+                purchaseForm.source = 'supplier';
+                purchaseForm.items = [];
+                purchaseForm.clearErrors();
+            },
+        });
+}
+
+/* Receipt scan flow */
+const scanModalOpen = ref(false);
+const scanFileInput = ref(null);
+const scanFile = ref(null);
+const scanLoading = ref(false);
+const scanError = ref('');
+const scanText = ref('');
+const scanReceiptPath = ref('');
+const scanItems = ref([]);
+const scanHasRun = ref(false);
+let scanSeq = 0;
+
+function openScanModal() {
+    scanFile.value = null;
+    scanLoading.value = false;
+    scanError.value = '';
+    scanText.value = '';
+    scanReceiptPath.value = '';
+    scanItems.value = [];
+    scanHasRun.value = false;
+    scanModalOpen.value = true;
+}
+
+function closeScanModal() {
+    if (scanLoading.value) return;
+    scanModalOpen.value = false;
+}
+
+function onScanFileChange(event) {
+    scanFile.value = event.target.files?.[0] ?? null;
+    scanError.value = '';
+}
+
+async function submitScan() {
+    if (!scanFile.value) {
+        scanError.value = 'Pilih foto struk terlebih dahulu.';
+        return;
+    }
+    scanLoading.value = true;
+    scanError.value = '';
+    try {
+        const payload = new FormData();
+        payload.append('receipt', scanFile.value);
+        const token = document.querySelector('meta[name="csrf-token"]')?.content ?? '';
+        if (token) payload.append('_token', token);
+
+        const response = await fetch('/purchases/scan', {
+            method: 'POST',
+            body: payload,
+            headers: {
+                Accept: 'application/json',
+                'X-Requested-With': 'XMLHttpRequest',
+            },
+            credentials: 'same-origin',
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) {
+            const firstError = data.errors ? Object.values(data.errors)[0]?.[0] : null;
+            scanError.value = firstError || data.message || 'Foto struk gagal diproses. Coba lagi.';
+            return;
+        }
+        scanHasRun.value = true;
+        scanReceiptPath.value = data.receipt_path ?? '';
+        scanText.value = data.text ?? '';
+        const mapped = (data.items ?? []).map((item) => {
+            const product = props.products.find((entry) => String(entry.id) === String(item.product_id)) ?? null;
+            const base = product ? (product.units?.find((unit) => unit.is_base) ?? product.units?.[0] ?? null) : null;
+            const wantedUnit = normalizeUnitName(item.unit ?? '');
+            const matchedUnit = product?.units?.find((unit) => normalizeUnitName(unit.name) === wantedUnit) ?? null;
+            const chosenUnit = matchedUnit ?? base;
+            scanSeq += 1;
+            return {
+                uid: scanSeq,
+                include: true,
+                raw_name: item.name ?? '',
+                raw: item.raw ?? '',
+                product_id: product ? String(product.id) : '',
+                unit_id: chosenUnit?.id ? String(chosenUnit.id) : '',
+                quantity: Number(item.quantity) || 1,
+                buy_price: Number(item.unit_price) || 0,
+                matched_name: item.product_name ?? null,
+            };
+        });
+        scanItems.value = mapped;
+        if (!mapped.length) {
+            scanError.value = data.message || 'Teks struk tidak terbaca. Coba foto lebih terang dan lurus, atau input manual.';
+        }
+    } catch {
+        scanError.value = 'Tidak dapat terhubung ke server. Periksa koneksi lalu coba lagi.';
+    } finally {
+        scanLoading.value = false;
+    }
+}
+
+function normalizeUnitName(value) {
+    const name = String(value || '').trim().toLowerCase();
+    const aliases = { gr: 'gram', g: 'gram', l: 'liter', pcs: 'pcs', biji: 'biji', butir: 'biji' };
+    return aliases[name] ?? name;
+}
+
+function scanProductFor(item) {
+    return props.products.find((product) => String(product.id) === String(item.product_id)) ?? null;
+}
+
+function scanUnitsFor(item) {
+    return unitsForProduct(scanProductFor(item));
+}
+
+function onScanProductChange(item) {
+    const product = scanProductFor(item);
+    const base = product ? (product.units?.find((unit) => unit.is_base) ?? product.units?.[0] ?? null) : null;
+    item.unit_id = base?.id ? String(base.id) : '';
+}
+
+function scanSubtotal(item) {
+    return (Number(item.buy_price) || 0) * (Number(item.quantity) || 0);
+}
+
+function scanTotalPreview() {
+    return scanItems.value
+        .filter((item) => item.include && item.product_id)
+        .reduce((sum, item) => sum + scanSubtotal(item), 0);
+}
+
+function applyScanResults() {
+    const chosen = scanItems.value.filter((item) => item.include);
+    if (!chosen.length) {
+        scanError.value = 'Pilih minimal satu barang dari struk.';
+        return;
+    }
+    const missing = chosen.find((item) => !item.product_id);
+    if (missing) {
+        scanError.value = `Pilih produk untuk "${missing.raw_name || 'barang tanpa nama'}" terlebih dahulu.`;
+        return;
+    }
+    rows.value = chosen.map((item) => newRow({
+        product_id: String(item.product_id),
+        unit_id: item.unit_id,
+        quantity: Number(item.quantity) || 1,
+        buy_price: Number(item.buy_price) || 0,
+    }));
+    purchaseForm.receipt_path = scanReceiptPath.value || null;
+    purchaseForm.source = 'receipt';
+    purchaseForm.clearErrors();
+    scanModalOpen.value = false;
+    nextTick(() => {
+        const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        purchaseCard.value?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+    });
 }
 
 /* Supplier modal */
@@ -83,7 +386,7 @@ function submitSupplier() {
         <template #actions>
             <button
                 type="button"
-                class="inline-flex min-h-11 items-center justify-center gap-1 rounded-lg bg-primary-soft px-4 text-[13px] font-semibold text-primary transition-colors hover:bg-blue-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+                class="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg bg-primary-soft px-4 text-[13px] font-semibold text-primary transition-colors hover:bg-blue-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
                 @click="openSupplierModal"
             >
                 <span class="material-symbols-outlined text-base" aria-hidden="true">add</span>
@@ -91,11 +394,11 @@ function submitSupplier() {
             </button>
             <button
                 type="button"
-                class="inline-flex min-h-11 items-center justify-center gap-1 rounded-lg bg-primary px-4 text-[13px] font-semibold text-white transition-colors hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
-                @click="focusPurchaseForm"
+                class="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg bg-primary px-4 text-[13px] font-semibold text-white transition-colors hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+                @click="openScanModal"
             >
-                <span class="material-symbols-outlined text-base" aria-hidden="true">add</span>
-                Catat Pembelian
+                <span class="material-symbols-outlined text-base" aria-hidden="true">photo_camera</span>
+                Scan Struk
             </button>
         </template>
 
@@ -104,96 +407,301 @@ function submitSupplier() {
             <div class="flex flex-wrap items-start justify-between gap-2">
                 <div>
                     <h2 id="purchase-form-heading" class="text-[17px] font-semibold text-slate-900">Form Catat Pembelian Baru</h2>
-                    <p class="mt-0.5 text-xs text-slate-500">Stok produk dan nomor PO tercatat otomatis setelah dikonfirmasi.</p>
+                    <p class="mt-0.5 text-xs text-slate-500">Stok dan HPP rata-rata dihitung ulang otomatis setelah pembelian dikonfirmasi.</p>
                 </div>
                 <p class="font-mono text-xs font-semibold leading-5 text-primary" aria-label="Nomor PO berikutnya">{{ nextPurchaseNumber }}</p>
             </div>
 
-            <form
-                class="mt-5 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-[minmax(0,1.05fr)_minmax(0,1.25fr)_140px_minmax(128px,auto)_auto] xl:items-end"
-                novalidate
-                @submit.prevent="submitPurchase"
-            >
-                <div>
-                    <label for="purchase-supplier" class="mb-1.5 block text-[11px] font-semibold text-slate-800">Pilih Supplier</label>
-                    <select
-                        id="purchase-supplier"
-                        ref="supplierSelect"
-                        v-model="purchaseForm.supplier_id"
-                        class="min-h-11 w-full rounded-lg border px-3 text-[13px] text-slate-900 focus:bg-white focus:outline-none focus:ring-2"
-                        :class="purchaseForm.errors.supplier_id ? 'border-red-300 bg-red-50/40 focus:border-red-500 focus:ring-red-100' : 'border-line bg-slate-50 focus:border-primary focus:ring-primary/20'"
-                        :aria-invalid="Boolean(purchaseForm.errors.supplier_id)"
-                        :aria-describedby="purchaseForm.errors.supplier_id ? 'purchase-supplier-error' : undefined"
-                        :disabled="purchaseForm.processing"
-                        @change="purchaseForm.clearErrors('supplier_id')"
-                    >
-                        <option value="">Pilih supplier...</option>
-                        <option v-for="supplier in suppliers" :key="supplier.id" :value="String(supplier.id)">{{ supplier.name }}</option>
-                    </select>
-                    <p v-if="purchaseForm.errors.supplier_id" id="purchase-supplier-error" role="alert" class="mt-1.5 text-xs font-medium text-red-700">{{ purchaseForm.errors.supplier_id }}</p>
+            <form class="mt-5 space-y-5" novalidate @submit.prevent="submitPurchase">
+                <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+                    <div>
+                        <label for="purchase-supplier" class="mb-1.5 block text-[11px] font-semibold text-slate-800">Supplier <span class="font-normal text-slate-500">(opsional)</span></label>
+                        <select
+                            id="purchase-supplier"
+                            ref="supplierSelect"
+                            v-model="purchaseForm.supplier_id"
+                            class="min-h-11 w-full rounded-lg border border-line bg-slate-50 px-3 text-[13px] text-slate-900 focus:bg-white focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                            :disabled="purchaseForm.processing"
+                            @change="purchaseForm.clearErrors()"
+                        >
+                            <option value="">Tanpa supplier / pasar</option>
+                            <option v-for="supplier in suppliers" :key="supplier.id" :value="String(supplier.id)">{{ supplier.name }}</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label for="purchase-date" class="mb-1.5 block text-[11px] font-semibold text-slate-800">Tanggal Pembelian</label>
+                        <input
+                            id="purchase-date"
+                            v-model="purchaseForm.purchased_at"
+                            type="date"
+                            class="min-h-11 w-full rounded-lg border border-line bg-slate-50 px-3 text-sm text-slate-900 focus:bg-white focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                            :disabled="purchaseForm.processing"
+                        />
+                    </div>
+
+                    <div>
+                        <label for="purchase-source" class="mb-1.5 block text-[11px] font-semibold text-slate-800">Sumber Pembelian</label>
+                        <select
+                            id="purchase-source"
+                            v-model="purchaseForm.source"
+                            class="min-h-11 w-full rounded-lg border border-line bg-slate-50 px-3 text-[13px] text-slate-900 focus:bg-white focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                            :disabled="purchaseForm.processing"
+                        >
+                            <option value="supplier">Supplier</option>
+                            <option value="market">Pasar / warung</option>
+                            <option value="receipt">Scan struk</option>
+                            <option value="manual">Input manual</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label for="purchase-note" class="mb-1.5 block text-[11px] font-semibold text-slate-800">Catatan <span class="font-normal text-slate-500">(opsional)</span></label>
+                        <input
+                            id="purchase-note"
+                            v-model="purchaseForm.note"
+                            type="text"
+                            placeholder="Contoh: belanja pasar pagi"
+                            maxlength="500"
+                            class="min-h-11 w-full rounded-lg border border-line bg-slate-50 px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                            :disabled="purchaseForm.processing"
+                        />
+                    </div>
                 </div>
 
-                <div>
-                    <label for="purchase-product" class="mb-1.5 block text-[11px] font-semibold text-slate-800">Produk Dibeli</label>
-                    <select
-                        id="purchase-product"
-                        v-model="purchaseForm.product_id"
-                        class="min-h-11 w-full rounded-lg border px-3 text-[13px] text-slate-900 focus:bg-white focus:outline-none focus:ring-2"
-                        :class="purchaseForm.errors.product_id ? 'border-red-300 bg-red-50/40 focus:border-red-500 focus:ring-red-100' : 'border-line bg-slate-50 focus:border-primary focus:ring-primary/20'"
-                        :aria-invalid="Boolean(purchaseForm.errors.product_id)"
-                        :aria-describedby="purchaseForm.errors.product_id ? 'purchase-product-error' : undefined"
-                        :disabled="purchaseForm.processing"
-                        @change="purchaseForm.clearErrors('product_id')"
-                    >
-                        <option value="">Pilih produk...</option>
-                        <option v-for="product in products" :key="product.id" :value="String(product.id)">
-                            {{ product.name }} ({{ product.unit }})
-                        </option>
-                    </select>
-                    <p v-if="purchaseForm.errors.product_id" id="purchase-product-error" role="alert" class="mt-1.5 text-xs font-medium text-red-700">{{ purchaseForm.errors.product_id }}</p>
-                </div>
-
-                <div>
-                    <label for="purchase-quantity" class="mb-1.5 block text-[11px] font-semibold text-slate-800">Jumlah</label>
-                    <input
-                        id="purchase-quantity"
-                        v-model="purchaseForm.quantity"
-                        type="number"
-                        min="1"
-                        step="1"
-                        inputmode="numeric"
-                        placeholder="0"
-                        class="min-h-11 w-full rounded-lg border px-3 text-sm font-semibold text-slate-900 tabular-nums placeholder:font-normal placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2"
-                        :class="purchaseForm.errors.quantity ? 'border-red-300 bg-red-50/40 focus:border-red-500 focus:ring-red-100' : 'border-line bg-slate-50 focus:border-primary focus:ring-primary/20'"
-                        :aria-invalid="Boolean(purchaseForm.errors.quantity)"
-                        :aria-describedby="purchaseForm.errors.quantity ? 'purchase-quantity-error' : undefined"
-                        :disabled="purchaseForm.processing"
-                        @input="purchaseForm.clearErrors('quantity')"
-                    />
-                    <p v-if="purchaseForm.errors.quantity" id="purchase-quantity-error" role="alert" class="mt-1.5 text-xs font-medium text-red-700">{{ purchaseForm.errors.quantity }}</p>
-                </div>
-
-                <div class="min-w-0 xl:pb-1.5" aria-live="polite">
-                    <p class="text-[11px] leading-4 text-slate-600">Total Biaya</p>
-                    <p class="mt-0.5 whitespace-nowrap text-[19px] font-bold leading-7 text-primary tabular-nums">{{ formatRupiah(totalPreview) }}</p>
-                    <p v-if="selectedProduct" class="whitespace-nowrap text-[10px] leading-4 text-slate-500">
-                        {{ formatRupiah(selectedProduct.buy_price) }} / {{ selectedProduct.unit }}
+                <div v-if="purchaseForm.receipt_path" class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-sky-200 bg-sky-50 px-3.5 py-2.5">
+                    <p class="inline-flex items-center gap-2 text-xs font-medium text-sky-900">
+                        <span class="material-symbols-outlined text-base" aria-hidden="true">receipt_long</span>
+                        Foto struk terhubung dan akan disimpan bersama pembelian ini.
                     </p>
+                    <button
+                        type="button"
+                        class="inline-flex min-h-9 items-center rounded-md px-2 text-[11px] font-semibold text-sky-900 underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+                        @click="purchaseForm.receipt_path = null"
+                    >Lepas struk</button>
                 </div>
 
-                <button
-                    type="submit"
-                    class="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg bg-primary px-5 py-3 text-xs font-semibold leading-4 text-white transition-colors hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 md:col-span-2 xl:col-span-1"
-                    :disabled="purchaseForm.processing"
-                >
-                    <span v-if="purchaseForm.processing" class="material-symbols-outlined animate-spin text-base" aria-hidden="true">progress_activity</span>
-                    <span v-else class="material-symbols-outlined text-base" aria-hidden="true">inventory</span>
-                    <span class="text-center">{{ purchaseForm.processing ? 'Menyimpan...' : 'Konfirmasi & Tambah Stok' }}</span>
-                </button>
+                <div>
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <h3 class="text-xs font-semibold text-slate-800">Barang yang Dibeli</h3>
+                            <p class="mt-0.5 text-[11px] leading-4 text-slate-500">Pilih satuan beli (dus, kg, ons, biji) dan harga beli per satuan. Harga pokok dihitung per satuan dasar.</p>
+                        </div>
+                        <button
+                            type="button"
+                            class="inline-flex min-h-10 items-center gap-1 rounded-lg border border-line bg-white px-3 text-xs font-semibold text-primary hover:bg-primary-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+                            :disabled="purchaseForm.processing"
+                            @click="addRow"
+                        >
+                            <span class="material-symbols-outlined text-base" aria-hidden="true">add</span>
+                            Tambah Barang
+                        </button>
+                    </div>
+
+                    <div class="mt-3 space-y-3">
+                        <div
+                            v-for="(row, index) in rows"
+                            :key="row.uid"
+                            class="rounded-xl border border-line bg-slate-50/70 p-3.5"
+                        >
+                            <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <span class="text-[11px] font-semibold text-slate-600">Barang #{{ index + 1 }}</span>
+                                    <span v-if="isWeightRow(row)" class="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800">Ditimbang</span>
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <span class="text-xs font-semibold text-slate-900 tabular-nums">{{ formatRupiah(rowSubtotal(row)) }}</span>
+                                    <button
+                                        type="button"
+                                        class="inline-flex min-h-9 min-w-9 items-center justify-center rounded-lg text-slate-500 hover:bg-white hover:text-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+                                        :aria-label="`Hapus barang ${index + 1}`"
+                                        :disabled="purchaseForm.processing"
+                                        @click="removeRow(index)"
+                                    >
+                                        <span class="material-symbols-outlined text-lg" aria-hidden="true">delete</span>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-1 gap-3 md:grid-cols-12 md:items-end">
+                                <div class="md:col-span-4">
+                                    <label :for="`purchase-product-${row.uid}`" class="mb-1 block text-[11px] font-semibold text-slate-700">Produk</label>
+                                    <select
+                                        :id="`purchase-product-${row.uid}`"
+                                        v-model="row.product_id"
+                                        class="min-h-11 w-full rounded-lg border border-line bg-white px-2.5 text-[13px] text-slate-900 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                                        :disabled="purchaseForm.processing"
+                                        @change="onProductChange(row)"
+                                    >
+                                        <option value="">Pilih produk...</option>
+                                        <option v-for="product in products" :key="product.id" :value="String(product.id)">
+                                            {{ product.name }} ({{ product.unit }})
+                                        </option>
+                                    </select>
+                                </div>
+
+                                <div class="md:col-span-2">
+                                    <label :for="`purchase-unit-${row.uid}`" class="mb-1 block text-[11px] font-semibold text-slate-700">Satuan Beli</label>
+                                    <select
+                                        :id="`purchase-unit-${row.uid}`"
+                                        v-model="row.unit_id"
+                                        class="min-h-11 w-full rounded-lg border border-line bg-white px-2.5 text-[13px] text-slate-900 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:bg-slate-100"
+                                        :disabled="purchaseForm.processing || !row.product_id"
+                                        @change="onUnitChange(row)"
+                                    >
+                                        <option v-for="unit in unitsFor(row)" :key="unit.id ?? unit.name" :value="unit.id ? String(unit.id) : ''">
+                                            {{ unit.name }}
+                                        </option>
+                                    </select>
+                                </div>
+
+                                <div class="md:col-span-2">
+                                    <label :for="`purchase-qty-${row.uid}`" class="mb-1 block text-[11px] font-semibold text-slate-700">Jumlah</label>
+                                    <input
+                                        :id="`purchase-qty-${row.uid}`"
+                                        v-model="row.quantity"
+                                        type="number"
+                                        min="0.001"
+                                        :step="isWeightRow(row) ? 'any' : '1'"
+                                        :inputmode="isWeightRow(row) ? 'decimal' : 'numeric'"
+                                        class="min-h-11 w-full rounded-lg border border-line bg-white px-2.5 text-sm font-semibold text-slate-900 tabular-nums focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                                        :disabled="purchaseForm.processing"
+                                    />
+                                </div>
+
+                                <div class="md:col-span-4">
+                                    <label :for="`purchase-price-${row.uid}`" class="mb-1 block text-[11px] font-semibold text-slate-700">
+                                        Harga Beli per {{ unitsFor(row).find((unit) => String(unit.id ?? '') === String(row.unit_id ?? ''))?.name || 'satuan' }} (Rp)
+                                    </label>
+                                    <input
+                                        :id="`purchase-price-${row.uid}`"
+                                        v-model="row.buy_price"
+                                        type="number"
+                                        min="0"
+                                        step="any"
+                                        inputmode="decimal"
+                                        placeholder="0"
+                                        class="min-h-11 w-full rounded-lg border border-line bg-white px-2.5 text-sm font-semibold text-slate-900 tabular-nums focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                                        :disabled="purchaseForm.processing"
+                                    />
+                                </div>
+                            </div>
+
+                            <div v-if="isWeightRow(row)" class="mt-3 grid grid-cols-1 gap-3 rounded-lg border border-amber-200 bg-amber-50/60 p-3 sm:grid-cols-3 sm:items-end">
+                                <div>
+                                    <label :for="`purchase-rack-${row.uid}`" class="mb-1 block text-[11px] font-semibold text-amber-900">Jumlah Rak <span class="font-normal">(opsional)</span></label>
+                                    <input
+                                        :id="`purchase-rack-${row.uid}`"
+                                        v-model="row.rack_count"
+                                        type="number"
+                                        min="0"
+                                        step="1"
+                                        inputmode="numeric"
+                                        placeholder="0"
+                                        class="min-h-10 w-full rounded-lg border border-amber-200 bg-white px-2.5 text-sm text-slate-900 tabular-nums focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                                        :disabled="purchaseForm.processing"
+                                    />
+                                </div>
+                                <div>
+                                    <label :for="`purchase-piece-${row.uid}`" class="mb-1 block text-[11px] font-semibold text-amber-900">Jumlah Biji <span class="font-normal">(opsional)</span></label>
+                                    <input
+                                        :id="`purchase-piece-${row.uid}`"
+                                        v-model="row.piece_count"
+                                        type="number"
+                                        min="1"
+                                        step="1"
+                                        inputmode="numeric"
+                                        placeholder="Contoh: 30"
+                                        class="min-h-10 w-full rounded-lg border border-amber-200 bg-white px-2.5 text-sm text-slate-900 tabular-nums focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                                        :disabled="purchaseForm.processing"
+                                    />
+                                </div>
+                                <div class="text-[11px] leading-4 text-amber-900 sm:pb-2" aria-live="polite">
+                                    <p class="font-semibold">Stok masuk: {{ formatQty(rowBaseQuantity(row)) }} {{ productFor(row)?.unit || 'gram' }}</p>
+                                    <p v-if="rowAvgPieceWeight(row) !== null">Rata-rata per biji: {{ formatQty(rowAvgPieceWeight(row)) }} gram</p>
+                                    <p v-else>Isi jumlah biji untuk menghitung berat rata-rata per biji.</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+                    <div>
+                        <label for="purchase-discount" class="mb-1.5 block text-[11px] font-semibold text-slate-800">Diskon Nota (Rp)</label>
+                        <input
+                            id="purchase-discount"
+                            v-model="purchaseForm.discount"
+                            type="number"
+                            min="0"
+                            step="1"
+                            inputmode="numeric"
+                            placeholder="0"
+                            class="min-h-11 w-full rounded-lg border border-line bg-slate-50 px-3 text-sm text-slate-900 tabular-nums placeholder:text-slate-400 focus:bg-white focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                            :disabled="purchaseForm.processing"
+                        />
+                    </div>
+                    <div>
+                        <label for="purchase-extra-cost" class="mb-1.5 block text-[11px] font-semibold text-slate-800">Ongkos Pasar / Transportasi (Rp)</label>
+                        <input
+                            id="purchase-extra-cost"
+                            v-model="purchaseForm.extra_cost"
+                            type="number"
+                            min="0"
+                            step="1"
+                            inputmode="numeric"
+                            placeholder="0"
+                            class="min-h-11 w-full rounded-lg border border-line bg-slate-50 px-3 text-sm text-slate-900 tabular-nums placeholder:text-slate-400 focus:bg-white focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                            :disabled="purchaseForm.processing"
+                        />
+                    </div>
+                    <div class="flex flex-col justify-end">
+                        <label class="flex min-h-11 cursor-pointer items-start gap-2.5 rounded-lg border border-line bg-slate-50 px-3 py-2.5">
+                            <input
+                                v-model="purchaseForm.extra_cost_in_stock"
+                                type="checkbox"
+                                class="mt-0.5 h-4 w-4 rounded border-slate-300 text-primary focus:ring-2 focus:ring-primary/30"
+                                :disabled="purchaseForm.processing"
+                            />
+                            <span class="text-[11px] leading-4 text-slate-700">
+                                <span class="block font-semibold text-slate-900">Ongkos masuk ke HPP stok</span>
+                                Jika tidak dicentang, ongkos dicatat sebagai pengeluaran operasional.
+                            </span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="flex flex-col gap-4 border-t border-slate-100 pt-4 sm:flex-row sm:items-center sm:justify-between">
+                    <dl class="grid grid-cols-3 gap-4 text-xs sm:min-w-[340px]">
+                        <div>
+                            <dt class="text-slate-500">Subtotal</dt>
+                            <dd class="mt-0.5 font-semibold text-slate-800 tabular-nums">{{ formatRupiah(subtotalPreview) }}</dd>
+                        </div>
+                        <div>
+                            <dt class="text-slate-500">Diskon</dt>
+                            <dd class="mt-0.5 font-semibold text-slate-800 tabular-nums">− {{ formatRupiah(discountPreview) }}</dd>
+                        </div>
+                        <div>
+                            <dt class="text-slate-500">Total Bayar</dt>
+                            <dd class="mt-0.5 text-base font-bold text-primary tabular-nums">{{ formatRupiah(totalPreview) }}</dd>
+                        </div>
+                    </dl>
+                    <button
+                        type="submit"
+                        class="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg bg-primary px-5 py-3 text-xs font-semibold leading-4 text-white transition-colors hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+                        :disabled="purchaseForm.processing"
+                    >
+                        <span v-if="purchaseForm.processing" class="material-symbols-outlined animate-spin text-base" aria-hidden="true">progress_activity</span>
+                        <span v-else class="material-symbols-outlined text-base" aria-hidden="true">inventory</span>
+                        <span>{{ purchaseForm.processing ? 'Menyimpan...' : 'Konfirmasi & Tambah Stok' }}</span>
+                    </button>
+                </div>
+
+                <p v-if="formError" role="alert" class="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium leading-5 text-red-700">{{ formError }}</p>
             </form>
         </section>
 
-        <div class="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,0.92fr)_minmax(0,1.08fr)]">
+        <div class="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,0.82fr)_minmax(0,1.18fr)]">
             <!-- Suppliers -->
             <section class="rounded-xl border border-line bg-white p-5 shadow-card" aria-labelledby="supplier-list-heading">
                 <div class="flex items-center justify-between gap-2">
@@ -204,7 +712,7 @@ function submitSupplier() {
                 <div v-if="!suppliers.length" class="mt-4 flex flex-col items-center justify-center rounded-xl border border-dashed border-line bg-slate-50/60 px-4 py-10 text-center">
                     <span class="material-symbols-outlined text-3xl text-slate-400" aria-hidden="true">local_shipping</span>
                     <p class="mt-2 text-sm font-semibold text-slate-800">Belum ada supplier.</p>
-                    <p class="mt-1 text-xs text-slate-500">Tambahkan supplier agar pembelian stok dapat dicatat.</p>
+                    <p class="mt-1 text-xs text-slate-500">Supplier bersifat opsional. Pembelian pasar tetap bisa dicatat tanpa supplier.</p>
                     <button
                         type="button"
                         class="mt-4 inline-flex min-h-11 items-center justify-center gap-1 rounded-lg bg-primary-soft px-4 text-xs font-semibold text-primary hover:bg-blue-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
@@ -233,7 +741,7 @@ function submitSupplier() {
             <!-- Purchase history -->
             <section class="rounded-xl border border-line bg-white p-5 shadow-card" aria-labelledby="purchase-history-heading" :aria-busy="loading">
                 <div class="flex items-center justify-between gap-2">
-                    <h2 id="purchase-history-heading" class="text-[16px] font-semibold text-slate-900">Riwayat Pembelian dari Supplier</h2>
+                    <h2 id="purchase-history-heading" class="text-[16px] font-semibold text-slate-900">Riwayat Pembelian</h2>
                     <span v-if="loading" class="inline-flex items-center gap-1.5 text-[11px] font-medium text-primary" role="status">
                         <span class="material-symbols-outlined animate-spin text-base" aria-hidden="true">progress_activity</span>
                         Memuat...
@@ -243,29 +751,45 @@ function submitSupplier() {
                 <div v-if="!purchases.length" class="mt-4 flex flex-col items-center justify-center rounded-xl border border-dashed border-line bg-slate-50/60 px-4 py-10 text-center">
                     <span class="material-symbols-outlined text-3xl text-slate-400" aria-hidden="true">receipt_long</span>
                     <p class="mt-2 text-sm font-semibold text-slate-800">Belum ada riwayat pembelian.</p>
-                    <p class="mt-1 text-xs text-slate-500">Gunakan formulir di atas untuk mencatat pembelian pertama.</p>
+                    <p class="mt-1 text-xs text-slate-500">Gunakan formulir di atas atau scan struk untuk mencatat pembelian pertama.</p>
                 </div>
 
                 <div v-else class="mt-3 overflow-x-auto">
-                    <table class="w-full min-w-[540px] text-left text-[12.5px]">
+                    <table class="w-full min-w-[580px] text-left text-[12.5px]">
                         <thead>
                             <tr class="border-b border-line text-[11px] font-medium text-slate-500">
                                 <th scope="col" class="py-3 pr-3 font-medium">No. PO</th>
                                 <th scope="col" class="px-3 py-3 font-medium">Tanggal</th>
-                                <th scope="col" class="px-3 py-3 font-medium">Supplier</th>
+                                <th scope="col" class="px-3 py-3 font-medium">Supplier / Sumber</th>
                                 <th scope="col" class="px-3 py-3 text-right font-medium">Total Biaya</th>
-                                <th scope="col" class="py-3 pl-3 text-center font-medium">Status Stok</th>
+                                <th scope="col" class="py-3 pl-3 text-center font-medium">Status</th>
                             </tr>
                         </thead>
                         <tbody>
                             <tr v-for="purchase in purchases" :key="purchase.id" class="border-b border-slate-100 last:border-0">
                                 <td class="max-w-[116px] py-3.5 pr-3 align-top">
                                     <p class="break-words text-[11.5px] font-semibold leading-5 text-primary">{{ purchase.invoice_number }}</p>
+                                    <a
+                                        v-if="purchase.receipt_url"
+                                        :href="purchase.receipt_url"
+                                        target="_blank"
+                                        rel="noopener"
+                                        class="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-slate-600 underline-offset-2 hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+                                    >
+                                        <span class="material-symbols-outlined text-sm" aria-hidden="true">receipt_long</span>
+                                        Struk
+                                    </a>
                                 </td>
                                 <td class="whitespace-nowrap px-3 py-3.5 align-top leading-5 text-slate-700">
                                     {{ formatDate(purchase.purchased_at) }}
                                 </td>
-                                <td class="px-3 py-3.5 align-top leading-5 text-slate-800">{{ purchase.supplier_name }}</td>
+                                <td class="px-3 py-3.5 align-top leading-5">
+                                    <p class="text-slate-800">{{ purchase.supplier_name }}</p>
+                                    <p class="mt-0.5 text-[11px] text-slate-500">
+                                        {{ purchase.source_label }} • {{ purchase.items_count }} barang
+                                    </p>
+                                    <p v-if="purchase.note" class="mt-0.5 max-w-[180px] text-[11px] leading-4 text-slate-500">{{ purchase.note }}</p>
+                                </td>
                                 <td class="whitespace-nowrap px-3 py-3.5 text-right align-top font-medium text-slate-900 tabular-nums">{{ formatRupiah(purchase.total) }}</td>
                                 <td class="py-3 pl-3 text-center align-top">
                                     <span class="inline-flex min-w-[82px] items-center justify-center rounded-full bg-sky-100 px-3 py-1.5 text-center text-[11px] font-semibold leading-4 text-sky-700">
@@ -278,6 +802,148 @@ function submitSupplier() {
                 </div>
             </section>
         </div>
+
+        <!-- Receipt scan modal -->
+        <ModalDialog :open="scanModalOpen" title="Scan Foto Struk" max-width="max-w-3xl" @close="closeScanModal">
+            <div class="space-y-4">
+                <div class="rounded-xl border border-line bg-slate-50/70 p-4">
+                    <label for="receipt-scan-file" class="mb-1.5 block text-xs font-semibold text-slate-800">Foto Struk Belanja</label>
+                    <input
+                        id="receipt-scan-file"
+                        ref="scanFileInput"
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        capture="environment"
+                        class="block min-h-11 w-full cursor-pointer rounded-lg border border-line bg-white px-3 py-2 text-sm text-slate-700 file:mr-3 file:rounded-md file:border-0 file:bg-primary-soft file:px-3 file:py-2 file:text-xs file:font-semibold file:text-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                        :disabled="scanLoading"
+                        @change="onScanFileChange"
+                    />
+                    <p class="mt-1.5 text-[11px] leading-4 text-slate-500">Format JPG, PNG, atau WEBP maksimal 8 MB. Foto lurus dan terang agar teks mudah dibaca.</p>
+                    <div class="mt-3 flex flex-wrap items-center gap-2">
+                        <button
+                            type="button"
+                            class="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg bg-primary px-4 text-xs font-semibold text-white hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+                            :disabled="scanLoading || !scanFile"
+                            @click="submitScan"
+                        >
+                            <span v-if="scanLoading" class="material-symbols-outlined animate-spin text-base" aria-hidden="true">progress_activity</span>
+                            <span v-else class="material-symbols-outlined text-base" aria-hidden="true">document_scanner</span>
+                            {{ scanLoading ? 'Membaca struk...' : 'Baca Struk' }}
+                        </button>
+                        <p v-if="scanFile" class="truncate text-[11px] text-slate-600">{{ scanFile.name }}</p>
+                    </div>
+                    <p v-if="scanError" role="alert" class="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-900">{{ scanError }}</p>
+                </div>
+
+                <div v-if="scanHasRun">
+                    <div class="flex flex-wrap items-start justify-between gap-2">
+                        <div>
+                            <h3 class="text-xs font-semibold text-slate-900">Periksa Hasil Bacaan Struk</h3>
+                            <p class="mt-0.5 text-[11px] leading-4 text-slate-500">Cocokkan setiap barang dengan katalog. Hasil OCR tidak langsung mengubah stok sebelum Anda setujui dan simpan pembelian.</p>
+                        </div>
+                        <span v-if="scanItems.length" class="rounded-full bg-sky-100 px-2.5 py-1 text-[11px] font-semibold text-sky-700">{{ scanItems.length }} baris</span>
+                    </div>
+
+                    <div v-if="scanItems.length" class="mt-3 space-y-2.5">
+                        <div
+                            v-for="item in scanItems"
+                            :key="item.uid"
+                            class="rounded-xl border p-3"
+                            :class="item.product_id ? 'border-line bg-white' : 'border-amber-200 bg-amber-50/50'"
+                        >
+                            <div class="flex flex-wrap items-start justify-between gap-2">
+                                <label class="inline-flex items-start gap-2 text-[11px] leading-4 text-slate-700">
+                                    <input
+                                        v-model="item.include"
+                                        type="checkbox"
+                                        class="mt-0.5 h-4 w-4 rounded border-slate-300 text-primary focus:ring-2 focus:ring-primary/30"
+                                    />
+                                    <span>
+                                        <span class="block text-[12px] font-semibold text-slate-900">{{ item.raw_name || 'Barang tanpa nama' }}</span>
+                                        <span v-if="item.raw" class="mt-0.5 block font-mono text-[10px] text-slate-500">{{ item.raw }}</span>
+                                    </span>
+                                </label>
+                                <span
+                                    v-if="!item.product_id"
+                                    class="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800"
+                                >Belum ada di katalog</span>
+                            </div>
+
+                            <div class="mt-2.5 grid grid-cols-1 gap-2.5 sm:grid-cols-12 sm:items-end">
+                                <div class="sm:col-span-5">
+                                    <label class="mb-1 block text-[11px] font-semibold text-slate-700">Produk Tujuan</label>
+                                    <select
+                                        v-model="item.product_id"
+                                        class="min-h-10 w-full rounded-lg border border-line bg-white px-2.5 text-xs text-slate-900 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                                        :disabled="!item.include"
+                                        @change="onScanProductChange(item)"
+                                    >
+                                        <option value="">Pilih produk...</option>
+                                        <option v-for="product in products" :key="product.id" :value="String(product.id)">{{ product.name }}</option>
+                                    </select>
+                                </div>
+                                <div class="sm:col-span-2">
+                                    <label class="mb-1 block text-[11px] font-semibold text-slate-700">Satuan</label>
+                                    <select
+                                        v-model="item.unit_id"
+                                        class="min-h-10 w-full rounded-lg border border-line bg-white px-2 text-xs text-slate-900 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:bg-slate-100"
+                                        :disabled="!item.include || !item.product_id"
+                                    >
+                                        <option v-for="unit in scanUnitsFor(item)" :key="unit.id ?? unit.name" :value="unit.id ? String(unit.id) : ''">{{ unit.name }}</option>
+                                    </select>
+                                </div>
+                                <div class="sm:col-span-2">
+                                    <label class="mb-1 block text-[11px] font-semibold text-slate-700">Jumlah</label>
+                                    <input
+                                        v-model="item.quantity"
+                                        type="number"
+                                        min="0.001"
+                                        step="any"
+                                        inputmode="decimal"
+                                        class="min-h-10 w-full rounded-lg border border-line bg-white px-2 text-xs font-semibold text-slate-900 tabular-nums focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                                        :disabled="!item.include"
+                                    />
+                                </div>
+                                <div class="sm:col-span-3">
+                                    <label class="mb-1 block text-[11px] font-semibold text-slate-700">Harga Satuan (Rp)</label>
+                                    <input
+                                        v-model="item.buy_price"
+                                        type="number"
+                                        min="0"
+                                        step="any"
+                                        inputmode="decimal"
+                                        class="min-h-10 w-full rounded-lg border border-line bg-white px-2 text-xs font-semibold text-slate-900 tabular-nums focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                                        :disabled="!item.include"
+                                    />
+                                </div>
+                            </div>
+                            <div class="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                                <p class="text-slate-500">Subtotal baris: <span class="font-semibold text-slate-800 tabular-nums">{{ formatRupiah(scanSubtotal(item)) }}</span></p>
+                                <a href="/products/create" target="_blank" rel="noopener" class="font-semibold text-primary underline-offset-2 hover:underline">Tambah produk baru</a>
+                            </div>
+                        </div>
+                    </div>
+
+                    <details v-if="scanText" class="mt-3 rounded-lg border border-line bg-slate-50">
+                        <summary class="cursor-pointer px-3 py-2 text-[11px] font-semibold text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50">Lihat teks OCR lengkap</summary>
+                        <pre class="max-h-40 overflow-auto whitespace-pre-wrap px-3 pb-3 font-mono text-[10px] leading-4 text-slate-600">{{ scanText }}</pre>
+                    </details>
+
+                    <div v-if="scanItems.length" class="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
+                        <p class="text-xs text-slate-600">Total baris terpilih: <span class="font-bold text-primary tabular-nums">{{ formatRupiah(scanTotalPreview()) }}</span></p>
+                        <button
+                            type="button"
+                            class="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg bg-primary px-4 text-xs font-semibold text-white hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+                            :disabled="!scanItems.some((item) => item.include)"
+                            @click="applyScanResults"
+                        >
+                            <span class="material-symbols-outlined text-base" aria-hidden="true">checklist</span>
+                            Masukkan ke Form Pembelian
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </ModalDialog>
 
         <!-- Add supplier modal -->
         <ModalDialog :open="supplierModalOpen" title="Tambah Supplier" max-width="max-w-md" @close="closeSupplierModal">
