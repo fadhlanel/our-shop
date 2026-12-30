@@ -1,5 +1,5 @@
 <script setup>
-import { computed, nextTick, ref } from 'vue';
+import { computed, nextTick, onBeforeUnmount, ref } from 'vue';
 import { Head, useForm } from '@inertiajs/vue3';
 import AppLayout from '../../layouts/AppLayout.vue';
 import ModalDialog from '../../components/ModalDialog.vue';
@@ -216,6 +216,67 @@ const scanItems = ref([]);
 const scanHasRun = ref(false);
 let scanSeq = 0;
 
+const cameraInput = ref(null);
+const galleryInput = ref(null);
+const cameraVideo = ref(null);
+const cameraOpen = ref(false);
+const cameraReady = ref(false);
+let cameraSession = 0;
+
+function stopCamera() {
+    cameraSession++;
+    cameraVideo.value?.srcObject?.getTracks().forEach(track => track.stop());
+    cameraOpen.value = false;
+    cameraReady.value = false;
+}
+
+onBeforeUnmount(stopCamera);
+
+async function openCamera() {
+    scanError.value = '';
+    if (!navigator.mediaDevices?.getUserMedia) {
+        cameraInput.value.click();
+        return;
+    }
+    const session = ++cameraSession;
+    cameraOpen.value = true;
+    try {
+        await nextTick();
+        if (session !== cameraSession) return;
+        const stream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+        });
+        if (session !== cameraSession) {
+            stream.getTracks().forEach(track => track.stop());
+            return;
+        }
+        cameraVideo.value.srcObject = stream;
+        await cameraVideo.value.play();
+        if (session === cameraSession) cameraReady.value = true;
+    } catch {
+        if (session !== cameraSession) return;
+        stopCamera();
+        scanError.value = 'Kamera tidak bisa dibuka. Periksa izin kamera atau pilih foto dari galeri.';
+    }
+}
+
+function takePhoto() {
+    const video = cameraVideo.value;
+    if (!cameraReady.value || !video?.videoWidth) return;
+    const session = cameraSession;
+    cameraReady.value = false;
+    const canvas = document.createElement('canvas');
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    canvas.getContext('2d').drawImage(video, 0, 0);
+    canvas.toBlob(blob => {
+        if (session !== cameraSession) return;
+        stopCamera();
+        if (blob) selectReceipt(new File([blob], 'struk.jpg', { type: 'image/jpeg' }));
+        else scanError.value = 'Foto gagal disimpan. Silakan ambil foto lagi.';
+    }, 'image/jpeg', 0.92);
+}
+
 function openScanModal() {
     scanFile.value = null;
     scanLoading.value = false;
@@ -229,11 +290,22 @@ function openScanModal() {
 
 function closeScanModal() {
     if (scanLoading.value) return;
+    stopCamera();
     scanModalOpen.value = false;
 }
 
 function onScanFileChange(event) {
-    scanFile.value = event.target.files?.[0] ?? null;
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (file) selectReceipt(file);
+}
+
+function selectReceipt(file) {
+    scanFile.value = file;
+    scanText.value = '';
+    scanReceiptPath.value = '';
+    scanItems.value = [];
+    scanHasRun.value = false;
     scanError.value = '';
 }
 
@@ -817,22 +889,34 @@ function submitSupplier() {
         <ModalDialog :open="scanModalOpen" title="Scan Foto Struk" max-width="max-w-3xl" @close="closeScanModal">
             <div v-if="scanModalOpen" class="space-y-4">
                 <div class="rounded-xl border border-line bg-slate-50/70 p-4">
-                    <label for="receipt-scan-file" class="mb-1.5 block text-xs font-semibold text-slate-800">Foto Struk Belanja</label>
-                    <input
-                        id="receipt-scan-file"
-                        type="file"
-                        accept="image/jpeg,image/png,image/webp"
-                        capture="environment"
-                        class="block min-h-11 w-full cursor-pointer rounded-lg border border-line bg-white px-3 py-2 text-sm text-slate-700 file:mr-3 file:rounded-md file:border-0 file:bg-primary-soft file:px-3 file:py-2 file:text-xs file:font-semibold file:text-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
-                        :disabled="scanLoading"
-                        @change="onScanFileChange"
-                    />
+                    <p class="mb-2 text-xs font-semibold text-slate-800">Foto Struk Belanja</p>
+                    <input ref="cameraInput" hidden type="file" accept="image/*" capture="environment" @change="onScanFileChange" />
+                    <input ref="galleryInput" hidden type="file" accept="image/jpeg,image/png,image/webp" @change="onScanFileChange" />
+                    <div v-if="cameraOpen" class="space-y-2">
+                        <video ref="cameraVideo" muted playsinline class="max-h-[45vh] w-full rounded-lg bg-black"></video>
+                        <div class="grid grid-cols-2 gap-2">
+                            <button type="button" class="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-line bg-white px-3 text-sm font-semibold text-primary hover:bg-primary-soft disabled:opacity-60" :disabled="!cameraReady" @click="takePhoto">
+                                {{ cameraReady ? 'Jepret' : 'Menunggu kamera…' }}
+                            </button>
+                            <button type="button" class="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-line bg-white px-3 text-sm font-semibold text-primary hover:bg-primary-soft disabled:opacity-60" @click="stopCamera">Batal</button>
+                        </div>
+                    </div>
+                    <div v-else class="grid gap-2 sm:grid-cols-2">
+                        <button type="button" class="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-line bg-white px-3 text-sm font-semibold text-primary hover:bg-primary-soft disabled:opacity-60" :disabled="scanLoading" @click="openCamera">
+                            <span class="material-symbols-outlined text-lg" aria-hidden="true">photo_camera</span>
+                            Ambil Foto
+                        </button>
+                        <button type="button" class="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-line bg-white px-3 text-sm font-semibold text-primary hover:bg-primary-soft disabled:opacity-60" :disabled="scanLoading" @click="galleryInput.click()">
+                            <span class="material-symbols-outlined text-lg" aria-hidden="true">photo_library</span>
+                            Pilih dari Galeri
+                        </button>
+                    </div>
                     <p class="mt-1.5 text-[11px] leading-4 text-slate-500">Format JPG, PNG, atau WEBP maksimal 8 MB. Foto lurus dan terang agar teks mudah dibaca.</p>
                     <div class="mt-3 flex flex-wrap items-center gap-2">
                         <button
                             type="button"
                             class="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg bg-primary px-4 text-xs font-semibold text-white hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
-                            :disabled="scanLoading || !scanFile"
+                            :disabled="cameraOpen || scanLoading || !scanFile"
                             @click="submitScan"
                         >
                             <span v-if="scanLoading" class="material-symbols-outlined animate-spin text-base" aria-hidden="true">progress_activity</span>
@@ -844,7 +928,7 @@ function submitSupplier() {
                     <p v-if="scanError" role="alert" class="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-900">{{ scanError }}</p>
                 </div>
 
-                <div v-if="scanHasRun">
+                <div v-if="scanHasRun && !cameraOpen">
                     <div class="flex flex-wrap items-start justify-between gap-2">
                         <div>
                             <h3 class="text-xs font-semibold text-slate-900">Periksa Hasil Bacaan Struk</h3>
