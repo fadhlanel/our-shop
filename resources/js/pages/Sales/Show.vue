@@ -34,22 +34,22 @@ const props = defineProps({
                 </div>
 
                 <h2 id="sale-items-heading" class="mt-4 text-sm font-semibold text-slate-900">Barang yang Dibeli</h2>
-                <div v-if="items.length" class="mt-3 overflow-x-auto">
-                    <table class="w-full min-w-[480px] text-left text-sm">
-                        <thead class="text-xs uppercase tracking-wide text-slate-500">
-                            <tr class="border-b border-line">
-                                <th scope="col" class="py-2.5 pr-3 font-semibold">Barang</th>
-                                <th scope="col" class="px-3 py-2.5 text-right font-semibold">Harga</th>
-                                <th scope="col" class="px-3 py-2.5 text-right font-semibold">Qty</th>
-                                <th scope="col" class="py-2.5 pl-3 text-right font-semibold">Subtotal</th>
+                <div v-if="items.length" class="mt-3 table-frame">
+                    <table class="min-w-[480px]">
+                        <thead>
+                            <tr>
+                                <th scope="col">Barang</th>
+                                <th scope="col" class="text-right">Harga</th>
+                                <th scope="col" class="text-right">Qty</th>
+                                <th scope="col" class="text-right">Subtotal</th>
                             </tr>
                         </thead>
-                        <tbody class="divide-y divide-line">
+                        <tbody>
                             <tr v-for="(item, index) in items" :key="index">
-                                <td class="py-3 pr-3 font-medium text-slate-900">{{ item.product_name }}</td>
-                                <td class="whitespace-nowrap px-3 py-3 text-right tabular-nums text-slate-700">{{ formatRupiah(item.unit_price) }}</td>
-                                <td class="whitespace-nowrap px-3 py-3 text-right tabular-nums text-slate-700">{{ item.quantity }} {{ item.unit }}</td>
-                                <td class="whitespace-nowrap py-3 pl-3 text-right font-semibold tabular-nums text-slate-900">{{ formatRupiah(item.subtotal) }}</td>
+                                <td class="font-medium text-slate-900">{{ item.product_name }}</td>
+                                <td class="whitespace-nowrap text-right text-slate-700">{{ formatRupiah(item.unit_price) }}</td>
+                                <td class="whitespace-nowrap text-right text-slate-700">{{ item.quantity }} {{ item.unit }}</td>
+                                <td class="whitespace-nowrap text-right font-semibold text-slate-900">{{ formatRupiah(item.subtotal) }}</td>
                             </tr>
                         </tbody>
                     </table>

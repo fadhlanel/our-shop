@@ -256,49 +256,51 @@ onBeforeUnmount(() => clearTimeout(searchTimer));
                 </template>
             </div>
 
-            <div v-else class="mt-4 overflow-x-auto">
-                <table class="w-full min-w-[1040px] text-left text-[13px]">
+            <div v-else class="mt-4 table-frame">
+                <table class="min-w-[1040px]">
                     <thead>
-                        <tr class="border-b border-line text-[11px] font-medium text-slate-500">
-                            <th scope="col" class="py-3 pr-3 font-medium">Produk</th>
-                            <th scope="col" class="px-3 py-3 font-medium">SKU / Barcode</th>
-                            <th scope="col" class="px-3 py-3 font-medium">Kategori</th>
-                            <th scope="col" class="px-3 py-3 font-medium">Satuan</th>
-                            <th scope="col" class="px-3 py-3 font-medium">Harga Modal</th>
-                            <th scope="col" class="px-3 py-3 font-medium">Harga Jual</th>
-                            <th scope="col" class="px-3 py-3 font-medium">Stok</th>
-                            <th scope="col" class="px-3 py-3 font-medium">Status</th>
-                            <th scope="col" class="py-3 pl-3 text-right font-medium">Aksi</th>
+                        <tr>
+                            <th scope="col">Produk</th>
+                            <th scope="col">SKU / Barcode</th>
+                            <th scope="col">Kategori</th>
+                            <th scope="col">Satuan</th>
+                            <th scope="col" class="text-right">Harga Modal</th>
+                            <th scope="col" class="text-right">Harga Jual</th>
+                            <th scope="col" class="text-right">Stok</th>
+                            <th scope="col" class="text-center">Status</th>
+                            <th scope="col" class="w-52 text-center">Aksi Cepat</th>
                         </tr>
                     </thead>
                     <tbody>
-                        <tr v-for="product in products.data" :key="product.id" class="border-b border-slate-100 last:border-0">
-                            <td class="py-3.5 pr-3">
+                        <tr v-for="product in products.data" :key="product.id">
+                            <td>
                                 <p class="font-semibold leading-5 text-slate-900">{{ product.name }}</p>
                                 <p v-if="!product.is_active" class="mt-0.5 text-[11px] text-slate-500">Tidak tampil di Kasir</p>
                             </td>
-                            <td class="whitespace-nowrap px-3 py-3.5">
+                            <td class="whitespace-nowrap">
                                 <p class="font-mono text-[11px] leading-4 text-slate-700">{{ product.sku }}</p>
                                 <p class="font-mono text-[11px] leading-4 text-slate-500">{{ product.barcode || '—' }}</p>
                             </td>
-                            <td class="whitespace-nowrap px-3 py-3.5 text-slate-700">{{ product.category_name }}</td>
-                            <td class="whitespace-nowrap px-3 py-3.5 text-slate-700">{{ product.unit }}</td>
-                            <td class="whitespace-nowrap px-3 py-3.5 text-slate-700 tabular-nums">{{ formatRupiah(product.buy_price) }}</td>
-                            <td class="whitespace-nowrap px-3 py-3.5 font-semibold text-primary tabular-nums">{{ formatRupiah(product.sell_price) }}</td>
-                            <td class="whitespace-nowrap px-3 py-3.5 tabular-nums" :class="stockClass(product)">{{ product.stock }}</td>
-                            <td class="whitespace-nowrap px-3 py-3.5">
+                            <td class="whitespace-nowrap text-slate-700">{{ product.category_name }}</td>
+                            <td class="whitespace-nowrap text-slate-700">{{ product.unit }}</td>
+                            <td class="text-right whitespace-nowrap text-slate-700">{{ formatRupiah(product.buy_price) }}</td>
+                            <td class="text-right whitespace-nowrap font-semibold text-primary">{{ formatRupiah(product.sell_price) }}</td>
+                            <td class="text-right whitespace-nowrap" :class="stockClass(product)">{{ product.stock }}</td>
+                            <td class="text-center">
                                 <StatusBadge :tone="product.is_active ? 'blue' : 'slate'">{{ product.is_active ? 'Aktif' : 'Nonaktif' }}</StatusBadge>
                             </td>
-                            <td class="whitespace-nowrap py-3 pl-3 text-right">
-                                <div class="inline-flex items-center gap-1">
+                            <td class="text-center">
+                                <div class="flex items-center justify-center gap-2">
                                     <Link
                                         :href="`/products/${product.id}/edit`"
-                                        class="inline-flex min-h-11 items-center rounded-lg px-2.5 text-xs font-semibold text-primary hover:bg-primary-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+                                        class="quick-action"
+                                        :aria-label="`Edit ${product.name}`"
                                     >Edit</Link>
                                     <button
                                         type="button"
-                                        class="inline-flex min-h-11 items-center rounded-lg px-2.5 text-xs font-semibold hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
-                                        :class="product.is_active ? 'text-red-700' : 'text-slate-700'"
+                                        class="quick-action min-w-24"
+                                        :class="product.is_active ? 'quick-action-danger' : 'quick-action-success'"
+                                        :aria-label="`${product.is_active ? 'Nonaktifkan' : 'Aktifkan'} ${product.name}`"
                                         @click="toggleStatus(product)"
                                     >{{ product.is_active ? 'Nonaktifkan' : 'Aktifkan' }}</button>
                                 </div>

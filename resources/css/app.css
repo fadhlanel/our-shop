@@ -15,6 +15,57 @@
     }
 }
 
+@layer components {
+    .quick-action {
+        @apply inline-flex min-h-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border px-3.5 align-middle text-xs font-semibold transition-colors sm:min-h-9;
+        @apply border-blue-300 bg-primary-soft text-primary hover:border-primary hover:bg-blue-100;
+        @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50;
+    }
+
+    .quick-action-danger {
+        @apply border-red-300 bg-red-50 text-red-700 hover:border-red-600 hover:bg-red-100 focus-visible:ring-red-600;
+    }
+
+    .quick-action-success {
+        @apply border-emerald-300 bg-emerald-50 text-emerald-700 hover:border-emerald-600 hover:bg-emerald-100 focus-visible:ring-emerald-600;
+    }
+
+    .table-frame {
+        @apply overflow-x-auto rounded-lg border border-slate-300 bg-white;
+    }
+
+    .table-frame table {
+        @apply w-full border-collapse text-left text-[13px] leading-5 text-slate-800 tabular-nums;
+    }
+
+    .table-frame th,
+    .table-frame td {
+        @apply p-3;
+    }
+
+    .table-frame th {
+        @apply whitespace-nowrap border-b border-slate-400 bg-slate-100 text-xs font-semibold text-slate-700;
+    }
+
+    .table-frame th + th,
+    .table-frame td + td {
+        @apply border-l border-l-slate-300;
+    }
+
+    .table-frame tbody tr + tr {
+        @apply border-t border-slate-300;
+    }
+
+    .table-frame tbody tr:nth-child(even) {
+        @apply bg-slate-50;
+    }
+
+    .table-frame tbody tr:hover,
+    .table-frame tbody tr:focus-within {
+        @apply bg-primary-soft;
+    }
+}
+
 .material-symbols-outlined {
     display: inline-block;
     font-size: 1em;

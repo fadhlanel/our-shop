@@ -121,7 +121,7 @@ onBeforeUnmount(() => clearTimeout(searchTimer));
                     <button
                         v-if="hasActiveFilters"
                         type="button"
-                        class="inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-[11px] font-semibold text-primary hover:bg-primary-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+                        class="quick-action"
                         @click="resetFilters"
                     >
                         <span class="material-symbols-outlined text-base" aria-hidden="true">filter_alt_off</span>
@@ -158,39 +158,36 @@ onBeforeUnmount(() => clearTimeout(searchTimer));
                     </template>
                 </div>
 
-                <div v-else class="overflow-x-auto">
-                    <table class="w-full min-w-[620px] text-left text-[12.5px]">
+                <div v-else class="table-frame">
+                    <table class="min-w-[620px]">
                         <thead>
-                            <tr class="border-b border-line text-[11px] font-medium text-slate-500">
-                                <th scope="col" class="py-3 pr-3 font-medium">No. Transaksi</th>
-                                <th scope="col" class="px-3 py-3 font-medium">Tanggal &amp; Jam</th>
-                                <th scope="col" class="px-3 py-3 font-medium">Pemilik</th>
-                                <th scope="col" class="px-3 py-3 font-medium">Metode</th>
-                                <th scope="col" class="px-3 py-3 text-right font-medium">Total</th>
-                                <th scope="col" class="py-3 pl-3 text-right font-medium">Aksi</th>
+                            <tr>
+                                <th scope="col">No. Transaksi</th>
+                                <th scope="col">Tanggal &amp; Jam</th>
+                                <th scope="col">Pemilik</th>
+                                <th scope="col">Metode</th>
+                                <th scope="col" class="text-right">Total</th>
+                                <th scope="col" class="w-32 text-center">Aksi Cepat</th>
                             </tr>
                         </thead>
                         <tbody>
-                            <tr
-                                v-for="sale in sales.data"
-                                :key="sale.id"
-                                class="border-b border-slate-100 transition-colors last:border-0 hover:bg-slate-50/70"
-                            >
-                                <td class="py-3.5 pr-3">
+                            <tr v-for="sale in sales.data" :key="sale.id">
+                                <td>
                                     <Link
                                         :href="`/sales/${sale.id}`"
                                         class="text-left font-mono text-[11.5px] font-semibold text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
                                         :aria-label="`Lihat detail transaksi ${sale.invoice_number}`"
                                     >{{ sale.invoice_number }}</Link>
                                 </td>
-                                <td class="whitespace-nowrap px-3 py-3.5 text-slate-700 tabular-nums">{{ formatDateTime(sale.created_at) }}</td>
-                                <td class="whitespace-nowrap px-3 py-3.5 text-slate-800">{{ sale.cashier_name }}</td>
-                                <td class="whitespace-nowrap px-3 py-3.5 text-slate-700">{{ sale.payment_label }}</td>
-                                <td class="whitespace-nowrap px-3 py-3.5 text-right font-semibold text-slate-900 tabular-nums">{{ formatRupiah(sale.total) }}</td>
-                                <td class="whitespace-nowrap py-3 pl-3 text-right">
+                                <td class="whitespace-nowrap text-slate-700">{{ formatDateTime(sale.created_at) }}</td>
+                                <td class="whitespace-nowrap text-slate-800">{{ sale.cashier_name }}</td>
+                                <td class="whitespace-nowrap text-slate-700">{{ sale.payment_label }}</td>
+                                <td class="whitespace-nowrap text-right font-semibold text-slate-900">{{ formatRupiah(sale.total) }}</td>
+                                <td class="text-center">
                                     <Link
                                         :href="`/sales/${sale.id}`"
-                                        class="inline-flex min-h-11 items-center justify-center rounded-lg px-3 text-[11.5px] font-semibold text-primary hover:bg-primary-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+                                        class="quick-action"
+                                        :aria-label="`Detail transaksi ${sale.invoice_number}`"
                                     >Detail</Link>
                                 </td>
                             </tr>

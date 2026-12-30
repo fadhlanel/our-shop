@@ -137,23 +137,23 @@ const notice = computed(() => page.props.flash?.success ?? '');
             </div>
         </div>
 
-        <div class="mt-4 overflow-hidden rounded-xl border border-line bg-white shadow-card">
-            <div class="overflow-x-auto">
-                <table class="min-w-[900px] w-full text-left text-sm">
-                    <thead class="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+        <div class="mt-4 rounded-lg bg-white shadow-card">
+            <div class="table-frame">
+                <table class="min-w-[900px]">
+                    <thead>
                         <tr>
-                            <th scope="col" class="px-4 py-3 font-semibold">Pelanggan</th>
-                            <th scope="col" class="px-4 py-3 font-semibold">Transaksi</th>
-                            <th scope="col" class="px-4 py-3 font-semibold">Total</th>
-                            <th scope="col" class="px-4 py-3 font-semibold">Sisa</th>
-                            <th scope="col" class="px-4 py-3 font-semibold">Jatuh Tempo</th>
-                            <th scope="col" class="px-4 py-3 font-semibold">Status</th>
-                            <th scope="col" class="px-4 py-3 text-right font-semibold">Aksi</th>
+                            <th scope="col">Pelanggan</th>
+                            <th scope="col">Transaksi</th>
+                            <th scope="col" class="text-right">Total</th>
+                            <th scope="col" class="text-right">Sisa</th>
+                            <th scope="col">Jatuh Tempo</th>
+                            <th scope="col" class="text-center">Status</th>
+                            <th scope="col" class="w-32 text-center">Aksi Cepat</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-line">
-                        <tr v-for="debt in debts" :key="debt.id" class="align-top transition-colors hover:bg-slate-50/70">
-                            <td class="px-4 py-3.5">
+                    <tbody>
+                        <tr v-for="debt in debts" :key="debt.id" class="align-top">
+                            <td>
                                 <div class="flex items-center gap-3">
                                     <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-sky-100 text-xs font-semibold text-sky-700" aria-hidden="true">
                                         {{ initials(debt.customer_name) }}
@@ -164,7 +164,7 @@ const notice = computed(() => page.props.flash?.success ?? '');
                                     </div>
                                 </div>
                             </td>
-                            <td class="px-4 py-3.5">
+                            <td>
                                 <Link
                                     :href="`/sales/${debt.sale?.id}`"
                                     class="group block rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
@@ -184,24 +184,31 @@ const notice = computed(() => page.props.flash?.success ?? '');
                                     </ul>
                                 </Link>
                             </td>
-                            <td class="px-4 py-3.5 font-medium tabular-nums text-slate-900">{{ formatRupiah(debt.total_amount) }}</td>
-                            <td class="px-4 py-3.5 font-semibold tabular-nums" :class="Number(debt.remaining_amount) > 0 ? 'text-red-700' : 'text-emerald-700'">
+                            <td class="whitespace-nowrap text-right font-medium text-slate-900">{{ formatRupiah(debt.total_amount) }}</td>
+                            <td class="whitespace-nowrap text-right font-semibold" :class="Number(debt.remaining_amount) > 0 ? 'text-red-700' : 'text-emerald-700'">
                                 {{ formatRupiah(debt.remaining_amount) }}
                             </td>
-                            <td class="px-4 py-3.5 text-slate-600">{{ debt.due_date ? formatDateTimeLong(debt.due_date) : '—' }}</td>
-                            <td class="px-4 py-3.5">
+                            <td class="text-slate-600">{{ debt.due_date ? formatDateTimeLong(debt.due_date) : '—' }}</td>
+                            <td class="text-center align-middle">
                                 <span
-                                    class="inline-flex rounded-full px-2.5 py-1 text-xs font-semibold"
+                                    class="inline-flex whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold"
                                     :class="statusMeta[debt.status]?.classes ?? 'bg-slate-100 text-slate-700'"
                                 >{{ statusMeta[debt.status]?.label ?? debt.status }}</span>
                             </td>
-                            <td class="px-4 py-3.5 text-right">
+                            <td class="text-center align-middle">
                                 <button
                                     v-if="debt.status === 'unpaid'"
                                     type="button"
-                                    class="inline-flex min-h-10 items-center justify-center rounded-lg border border-line bg-white px-3 text-xs font-semibold text-primary transition-colors hover:border-primary/40 hover:bg-primary-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+                                    class="quick-action"
+                                    :aria-label="`Lunasi utang ${debt.customer_name}`"
                                     @click="openPay(debt)"
                                 >Lunasi</button>
+                                <Link
+                                    v-else-if="debt.sale?.id"
+                                    :href="`/sales/${debt.sale.id}`"
+                                    class="quick-action"
+                                    :aria-label="`Detail transaksi ${debt.sale.invoice_number}`"
+                                >Detail</Link>
                                 <span v-else class="text-xs font-medium text-slate-500">—</span>
                             </td>
                         </tr>

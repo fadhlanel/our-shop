@@ -15,14 +15,17 @@
         .stat { border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px; }
         .stat span { display: block; font-size: 12px; color: #475569; }
         .stat strong { display: block; font-size: 20px; margin-top: 4px; }
-        table { width: 100%; border-collapse: collapse; font-size: 13px; }
-        th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid #e2e8f0; }
-        th { background: #f1f5f9; font-size: 12px; color: #475569; }
-        .right { text-align: right; }
+        table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+        tr { break-inside: avoid; }
+        th, td { text-align: left; padding: 9px 10px; border: 1px solid #cbd5e1; }
+        th { background: #f1f5f9; font-size: 12px; color: #334155; border-bottom-color: #94a3b8; }
+        tbody tr:nth-child(even) { background: #f8fafc; }
+        .right { text-align: right; white-space: nowrap; }
         .print-btn { position: fixed; right: 24px; bottom: 24px; background: #1e40af; color: #fff; border: 0; border-radius: 8px; padding: 12px 18px; font-weight: 600; cursor: pointer; }
         @media print {
             body { background: #fff; padding: 0; }
             .sheet { border: 0; padding: 0; max-width: none; }
+            th, td { border-color: #94a3b8; }
             .print-btn { display: none; }
         }
     </style>

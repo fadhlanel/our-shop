@@ -246,7 +246,7 @@ onBeforeUnmount(() => clearTimeout(searchTimer));
             </div>
             <button
                 type="button"
-                class="ml-auto hidden min-h-11 shrink-0 items-center justify-center rounded-lg bg-white/70 px-3 text-xs font-semibold text-amber-900 hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600/50 sm:inline-flex"
+                class="ml-auto hidden min-h-11 shrink-0 items-center justify-center rounded-lg border border-amber-400 bg-white/70 px-3 text-xs font-semibold text-amber-900 hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600/50 sm:inline-flex"
                 @click="openModal('adjustment', lowStock.items[0]?.id ?? null)"
             >Sesuaikan</button>
         </div>
@@ -301,31 +301,31 @@ onBeforeUnmount(() => clearTimeout(searchTimer));
                 </template>
             </div>
 
-            <div v-else class="mt-3 overflow-x-auto">
-                <table class="w-full min-w-[760px] text-left text-[13px]">
+            <div v-else class="mt-3 table-frame">
+                <table class="min-w-[760px]">
                     <thead>
-                        <tr class="border-b border-line text-[11px] font-medium text-slate-500">
-                            <th scope="col" class="py-3 pr-3 font-medium">Nama Produk</th>
-                            <th scope="col" class="px-3 py-3 font-medium">SKU</th>
-                            <th scope="col" class="px-3 py-3 text-right font-medium">Stok Tersedia</th>
-                            <th scope="col" class="px-3 py-3 font-medium">Batas Min.</th>
-                            <th scope="col" class="px-3 py-3 font-medium">Status</th>
-                            <th scope="col" class="py-3 pl-3 text-right font-medium">Aksi Cepat</th>
+                        <tr>
+                            <th scope="col">Nama Produk</th>
+                            <th scope="col">SKU</th>
+                            <th scope="col" class="text-right">Stok Tersedia</th>
+                            <th scope="col" class="text-right">Batas Minimum</th>
+                            <th scope="col" class="w-36 text-center">Status</th>
+                            <th scope="col" class="w-36 text-center">Aksi Cepat</th>
                         </tr>
                     </thead>
                     <tbody>
-                        <tr v-for="product in products.data" :key="product.id" class="border-b border-slate-100 last:border-0">
-                            <td class="py-3.5 pr-3 font-semibold text-slate-900">{{ product.name }}</td>
-                            <td class="whitespace-nowrap px-3 py-3.5 font-mono text-[11px] text-slate-500">{{ product.sku }}</td>
-                            <td class="whitespace-nowrap px-3 py-3.5 text-right tabular-nums" :class="stockTone(product)">{{ product.stock }} {{ product.unit }}</td>
-                            <td class="whitespace-nowrap px-3 py-3.5 text-slate-700 tabular-nums">{{ product.minimum_stock }} {{ product.unit }}</td>
-                            <td class="whitespace-nowrap px-3 py-3.5">
+                        <tr v-for="product in products.data" :key="product.id">
+                            <td class="min-w-40 font-semibold text-slate-900 [overflow-wrap:anywhere]">{{ product.name }}</td>
+                            <td class="whitespace-nowrap font-mono text-xs text-slate-600">{{ product.sku }}</td>
+                            <td class="whitespace-nowrap text-right" :class="stockTone(product)">{{ product.stock }} {{ product.unit }}</td>
+                            <td class="text-right whitespace-nowrap text-slate-700">{{ product.minimum_stock }} {{ product.unit }}</td>
+                            <td class="text-center">
                                 <StatusBadge :tone="statusTone(product.status)">{{ stockStatusLabel(product.status) }}</StatusBadge>
                             </td>
-                            <td class="whitespace-nowrap py-3 pl-3 text-right">
+                            <td class="text-center">
                                 <button
                                     type="button"
-                                    class="inline-flex min-h-11 items-center justify-center rounded-lg px-3 text-xs font-semibold text-primary hover:bg-primary-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+                                    class="quick-action"
                                     :aria-label="`Sesuaikan stok ${product.name}`"
                                     @click="openModal('adjustment', product.id)"
                                 >Sesuaikan</button>
@@ -357,33 +357,33 @@ onBeforeUnmount(() => clearTimeout(searchTimer));
                 <p class="mt-1 text-xs text-slate-500">Penjualan, pembelian, dan penyesuaian stok akan tercatat di sini.</p>
             </div>
 
-            <div v-else class="mt-3 overflow-x-auto">
-                <table class="w-full min-w-[940px] text-left text-[13px]">
+            <div v-else class="mt-3 table-frame">
+                <table class="min-w-[940px]">
                     <thead>
-                        <tr class="border-b border-line text-[11px] font-medium text-slate-500">
-                            <th scope="col" class="py-3 pr-3 font-medium">Waktu</th>
-                            <th scope="col" class="px-3 py-3 font-medium">Produk</th>
-                            <th scope="col" class="px-3 py-3 font-medium">Jenis Mutasi</th>
-                            <th scope="col" class="px-3 py-3 font-medium">Jumlah</th>
-                            <th scope="col" class="px-3 py-3 font-medium">Keterangan</th>
-                            <th scope="col" class="py-3 pl-3 font-medium">Petugas</th>
+                        <tr>
+                            <th scope="col">Waktu</th>
+                            <th scope="col">Produk</th>
+                            <th scope="col">Jenis Mutasi</th>
+                            <th scope="col" class="text-right">Jumlah</th>
+                            <th scope="col">Keterangan</th>
+                            <th scope="col">Petugas</th>
                         </tr>
                     </thead>
                     <tbody>
-                        <tr v-for="movement in movements" :key="movement.id" class="border-b border-slate-100 last:border-0">
-                            <td class="whitespace-nowrap py-3.5 pr-3 text-slate-700 tabular-nums">{{ formatDateTime(movement.created_at) }}</td>
-                            <td class="px-3 py-3.5">
+                        <tr v-for="movement in movements" :key="movement.id">
+                            <td class="whitespace-nowrap text-slate-700">{{ formatDateTime(movement.created_at) }}</td>
+                            <td>
                                 <p class="font-medium text-slate-900">{{ movement.product_name }}</p>
                                 <p class="font-mono text-[11px] text-slate-500">{{ movement.product_sku }}</p>
                             </td>
-                            <td class="whitespace-nowrap px-3 py-3.5">
+                            <td class="whitespace-nowrap">
                                 <StatusBadge :tone="movementTone(movement.type)">{{ movementLabel(movement) }}</StatusBadge>
                             </td>
-                            <td class="whitespace-nowrap px-3 py-3.5 font-semibold tabular-nums" :class="movement.quantity > 0 ? 'text-primary' : 'text-red-700'">
+                            <td class="text-right whitespace-nowrap font-semibold" :class="movement.quantity > 0 ? 'text-primary' : 'text-red-700'">
                                 {{ movementQuantity(movement) }}
                             </td>
-                            <td class="max-w-[300px] px-3 py-3.5 text-slate-700">{{ movement.note || '—' }}</td>
-                            <td class="whitespace-nowrap py-3 pl-3 text-slate-700">{{ movement.user_name }}</td>
+                            <td class="max-w-[300px] text-slate-700">{{ movement.note || '—' }}</td>
+                            <td class="whitespace-nowrap text-slate-700">{{ movement.user_name }}</td>
                         </tr>
                     </tbody>
                 </table>

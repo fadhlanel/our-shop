@@ -342,8 +342,8 @@ onBeforeUnmount(() => clearTimeout(noticeTimer));
     <Head title="Kasir" />
     <div class="min-h-screen bg-slate-50 lg:grid lg:h-screen lg:grid-cols-[minmax(0,1fr)_460px] xl:grid-cols-[minmax(0,1fr)_480px] lg:overflow-hidden">
         <!-- Product browser -->
-        <section class="flex flex-col px-4 py-5 sm:px-6 lg:h-screen lg:overflow-y-auto" aria-labelledby="pos-heading">
-            <div class="flex items-center gap-2">
+        <section class="flex min-w-0 flex-col px-4 py-5 sm:px-6 lg:h-screen lg:overflow-y-auto" aria-labelledby="pos-heading">
+            <div class="flex shrink-0 items-center gap-2">
                 <Link
                     href="/dashboard"
                     class="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
@@ -353,6 +353,15 @@ onBeforeUnmount(() => clearTimeout(noticeTimer));
                     <span class="material-symbols-outlined text-xl" aria-hidden="true">arrow_back</span>
                 </Link>
                 <h1 id="pos-heading" class="text-2xl font-bold tracking-tight text-slate-900">Kasir</h1>
+                <select
+                    v-if="categories.length"
+                    v-model="activeCategory"
+                    aria-label="Filter kategori produk"
+                    class="ml-auto min-h-11 min-w-0 max-w-[55%] truncate rounded-lg border border-line bg-white px-3 text-[13px] font-medium text-slate-700 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 sm:max-w-60"
+                >
+                    <option value="all">Semua Kategori</option>
+                    <option v-for="category in categories" :key="category.id" :value="category.id">{{ category.name }}</option>
+                </select>
             </div>
 
             <div class="relative mt-4">
@@ -361,32 +370,13 @@ onBeforeUnmount(() => clearTimeout(noticeTimer));
                     ref="searchInput"
                     v-model="search"
                     type="search"
-                    placeholder="Cari nama barang, SKU, atau pindai barcode..."
+                    placeholder="Cari produk, SKU, atau barcode..."
                     aria-label="Cari produk atau pindai barcode"
                     autocomplete="off"
                     class="min-h-12 w-full rounded-lg border border-line bg-white py-2.5 pl-10 pr-11 text-sm text-slate-900 placeholder:text-slate-400 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
                     @keydown.enter.prevent="handleSearchEnter"
                 />
                 <span class="material-symbols-outlined pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-xl text-slate-500" aria-hidden="true">barcode_scanner</span>
-            </div>
-
-            <div class="no-scrollbar mt-3 flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Filter kategori produk">
-                <button
-                    type="button"
-                    class="min-h-11 shrink-0 rounded-full border px-3.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
-                    :class="activeCategory === 'all' ? 'border-primary bg-primary text-white' : 'border-line bg-white text-slate-700 hover:bg-slate-100'"
-                    :aria-pressed="activeCategory === 'all'"
-                    @click="activeCategory = 'all'"
-                >Semua</button>
-                <button
-                    v-for="category in categories"
-                    :key="category.id"
-                    type="button"
-                    class="min-h-11 shrink-0 rounded-full border px-3.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
-                    :class="activeCategory === category.id ? 'border-primary bg-primary text-white' : 'border-line bg-white text-slate-700 hover:bg-slate-100'"
-                    :aria-pressed="activeCategory === category.id"
-                    @click="activeCategory = category.id"
-                >{{ category.name }}</button>
             </div>
 
             <div v-if="filteredProducts.length" class="mt-4 grid grid-cols-1 gap-3 pb-24 sm:grid-cols-2 xl:grid-cols-3 lg:pb-2">
@@ -447,7 +437,7 @@ onBeforeUnmount(() => clearTimeout(noticeTimer));
                 </div>
                 <button
                     type="button"
-                    class="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:cursor-not-allowed disabled:opacity-40"
+                    class="quick-action quick-action-danger px-2.5"
                     :disabled="!cart.length"
                     @click="clearCart"
                 >

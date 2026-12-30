@@ -177,20 +177,20 @@ function submitExpense() {
                     <p class="mt-1 max-w-xs text-xs leading-5 text-slate-500">Produk terlaris akan tampil setelah ada transaksi pada periode ini.</p>
                 </div>
 
-                <div v-else class="mt-3 overflow-x-auto">
-                    <table class="w-full min-w-[360px] text-left text-[13px]">
+                <div v-else class="mt-3 table-frame">
+                    <table class="min-w-[360px]">
                         <thead>
-                            <tr class="border-b border-line text-[11px] font-medium text-slate-500">
-                                <th scope="col" class="py-3 pr-3 font-medium">Produk</th>
-                                <th scope="col" class="px-3 py-3 text-right font-medium">Terjual</th>
-                                <th scope="col" class="py-3 pl-3 text-right font-medium">Omzet</th>
+                            <tr>
+                                <th scope="col">Produk</th>
+                                <th scope="col" class="text-right">Terjual</th>
+                                <th scope="col" class="text-right">Omzet</th>
                             </tr>
                         </thead>
                         <tbody>
-                            <tr v-for="product in topProducts" :key="product.product_id" class="border-b border-slate-100 last:border-0">
-                                <td class="py-3.5 pr-3 font-medium leading-5 text-slate-900">{{ product.name }}</td>
-                                <td class="whitespace-nowrap px-3 py-3.5 text-right text-slate-700 tabular-nums">{{ product.quantity }} {{ product.unit }}</td>
-                                <td class="whitespace-nowrap py-3.5 pl-3 text-right font-medium text-primary tabular-nums">{{ formatRupiah(product.omzet) }}</td>
+                            <tr v-for="product in topProducts" :key="product.product_id">
+                                <td class="font-medium leading-5 text-slate-900">{{ product.name }}</td>
+                                <td class="whitespace-nowrap text-right text-slate-700">{{ product.quantity }} {{ product.unit }}</td>
+                                <td class="whitespace-nowrap text-right font-medium text-primary">{{ formatRupiah(product.omzet) }}</td>
                             </tr>
                         </tbody>
                     </table>
@@ -228,24 +228,24 @@ function submitExpense() {
                     </button>
                 </div>
 
-                <div v-else class="mt-3 overflow-x-auto">
-                    <table class="w-full min-w-[460px] text-left text-[12px]">
+                <div v-else class="mt-3 table-frame">
+                    <table class="min-w-[460px]">
                         <thead>
-                            <tr class="border-b border-line text-[11px] font-medium text-slate-500">
-                                <th scope="col" class="py-3 pr-3 font-medium">Tanggal</th>
-                                <th scope="col" class="px-2 py-3 font-medium">Jenis</th>
-                                <th scope="col" class="px-2 py-3 font-medium">Keterangan</th>
-                                <th scope="col" class="py-3 pl-2 text-right font-medium">Nominal</th>
+                            <tr>
+                                <th scope="col">Tanggal</th>
+                                <th scope="col">Jenis</th>
+                                <th scope="col">Keterangan</th>
+                                <th scope="col" class="text-right">Nominal</th>
                             </tr>
                         </thead>
                         <tbody>
-                            <tr v-for="expense in expenses" :key="expense.id" class="border-b border-slate-100 last:border-0">
-                                <td class="whitespace-nowrap py-3.5 pr-3 align-top leading-5 text-slate-700">{{ formatDate(expense.spent_at) }}</td>
-                                <td class="px-2 py-3.5 align-top">
+                            <tr v-for="expense in expenses" :key="expense.id">
+                                <td class="whitespace-nowrap align-top leading-5 text-slate-700">{{ formatDate(expense.spent_at) }}</td>
+                                <td class="align-top">
                                     <span class="inline-flex whitespace-nowrap rounded-full bg-slate-100 px-2.5 py-1 text-[10.5px] font-semibold leading-4 text-slate-700">{{ expense.category }}</span>
                                 </td>
-                                <td class="px-2 py-3.5 align-top leading-5 text-slate-800">{{ expense.description }}</td>
-                                <td class="whitespace-nowrap py-3.5 pl-2 text-right align-top font-medium leading-5 text-red-700 tabular-nums">{{ formatRupiah(expense.amount) }}</td>
+                                <td class="align-top leading-5 text-slate-800">{{ expense.description }}</td>
+                                <td class="whitespace-nowrap text-right align-top font-medium leading-5 text-red-700">{{ formatRupiah(expense.amount) }}</td>
                             </tr>
                         </tbody>
                     </table>
