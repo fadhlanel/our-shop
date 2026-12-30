@@ -24,6 +24,7 @@ const navigation = [
     { label: 'Pembelian & Sumber Belanja', href: '/purchases', icon: 'shopping_cart' },
     { label: 'Hutang Piutang', href: '/debts', icon: 'account_balance_wallet' },
     { label: 'Riwayat Transaksi', href: '/sales/history', icon: 'receipt_long' },
+    { label: 'Riwayat Aktivitas', href: '/activity-logs', icon: 'history' },
     { label: 'Laporan & Biaya', href: '/reports', icon: 'bar_chart' },
     { label: 'Pengaturan Toko', href: '/settings', icon: 'settings' },
 ];
@@ -37,6 +38,7 @@ function isActive(href) {
     if (href === '/sales/history') return path.startsWith('/sales/history');
     if (href === '/products') return path === '/products' || path.startsWith('/products/');
     if (href === '/purchases') return path === '/purchases' || path.startsWith('/purchases/');
+    if (href === '/activity-logs') return path.startsWith('/activity-logs');
     return path === href;
 }
 
@@ -73,7 +75,8 @@ onBeforeUnmount(() => {
         <!-- Sidebar desktop -->
         <aside class="fixed inset-y-0 left-0 z-30 hidden w-[228px] flex-col border-r border-line bg-white lg:flex" aria-label="Navigasi utama">
             <div class="flex h-[72px] items-center gap-3 px-5">
-                <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary text-white">
+                <img v-if="store.logo_url" :src="store.logo_url" class="h-10 w-10 shrink-0 rounded-xl object-cover" />
+                <span v-else class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary text-white">
                     <span class="material-symbols-outlined text-[22px]" aria-hidden="true">storefront</span>
                 </span>
                 <span class="truncate text-[17px] font-bold tracking-tight text-slate-900">{{ store.brand }}</span>
@@ -133,12 +136,13 @@ onBeforeUnmount(() => {
                     aria-label="Menu navigasi mobile"
                 >
                     <div class="flex h-[72px] items-center justify-between gap-3 px-5">
-                        <div class="flex min-w-0 items-center gap-3">
-                            <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary text-white">
-                                <span class="material-symbols-outlined text-[22px]" aria-hidden="true">storefront</span>
-                            </span>
-                            <span class="truncate text-[17px] font-bold tracking-tight text-slate-900">{{ store.brand }}</span>
-                        </div>
+                    <div class="flex min-w-0 items-center gap-3">
+                        <img v-if="store.logo_url" :src="store.logo_url" class="h-10 w-10 shrink-0 rounded-xl object-cover" />
+                        <span v-else class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary text-white">
+                            <span class="material-symbols-outlined text-[22px]" aria-hidden="true">storefront</span>
+                        </span>
+                        <span class="truncate text-[17px] font-bold tracking-tight text-slate-900">{{ store.brand }}</span>
+                    </div>
                         <button
                             ref="closeButton"
                             type="button"

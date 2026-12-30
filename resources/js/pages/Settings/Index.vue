@@ -8,7 +8,7 @@ import { formatTimeWib } from '../../lib/format.js';
 const props = defineProps({
     storeSetting: {
         type: Object,
-        default: () => ({ name: '', address_contact: '', receipt_footer: '' }),
+        default: () => ({ name: '', address_contact: '', receipt_footer: '', logo_url: null }),
     },
     activityLogs: { type: Array, default: () => [] },
 });
@@ -21,6 +21,7 @@ const storeForm = useForm({
     name: props.storeSetting.name ?? '',
     address_contact: props.storeSetting.address_contact ?? '',
     receipt_footer: props.storeSetting.receipt_footer ?? '',
+    logo: null,
 });
 
 watch(
@@ -36,6 +37,7 @@ watch(
 
 function submitStore() {
     storeForm.post('/settings/store', {
+        forceFormData: true,
         preserveScroll: true,
     });
 }
@@ -50,7 +52,7 @@ function inputClass(hasError) {
 <template>
     <Head title="Pengaturan Toko" />
     <AppLayout title="Pengaturan Toko">
-        <div class="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,0.92fr)_minmax(0,1.08fr)]">
+        <div class="grid grid-cols-1 gap-4 lg:grid-cols-[1fr_380px] items-start">
             <div class="space-y-4">
                 <!-- Store settings card -->
                 <section class="rounded-xl border border-line bg-white p-5 shadow-card" aria-labelledby="store-settings-heading">
@@ -58,6 +60,11 @@ function inputClass(hasError) {
                     <p class="mt-0.5 text-xs text-slate-500">Nama dan kontak ini tampil di struk serta laporan cetak.</p>
 
                     <form class="mt-4 space-y-3.5" novalidate @submit.prevent="submitStore">
+                        <div>
+                            <label class="mb-1 block text-[11px] font-semibold text-slate-800">Logo Toko</label>
+                            <input type="file" @input="storeForm.logo = $event.target.files[0]" class="block w-full text-sm text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-primary/10 file:text-primary hover:file:bg-primary/20"/>
+                            <img v-if="storeSetting.logo_url" :src="storeSetting.logo_url" class="mt-2 h-16 w-16 rounded-full object-cover" />
+                        </div>
                         <div>
                             <label for="store-name" class="mb-1 block text-[11px] font-semibold text-slate-800">Nama Toko</label>
                             <input
@@ -144,26 +151,27 @@ function inputClass(hasError) {
                 </section>
             </div>
 
-            <!-- Activity log card -->
-            <section class="flex flex-col rounded-xl border border-line bg-white p-5 shadow-card" aria-labelledby="activity-log-heading">
-                <h2 id="activity-log-heading" class="text-[17px] font-semibold text-slate-900">Riwayat Aktivitas</h2>
+            <!-- Sidebar Activity log -->
+            <aside class="sticky top-6 hidden lg:block">
+                <section class="rounded-xl border border-line bg-white p-5 shadow-card" aria-labelledby="activity-log-heading">
+                    <h2 id="activity-log-heading" class="mb-4 text-[17px] font-semibold text-slate-900">Riwayat Aktivitas</h2>
 
-                <div v-if="!activityLogs.length" class="mt-4 flex flex-1 flex-col items-center justify-center rounded-xl border border-dashed border-line bg-slate-50/60 px-4 py-10 text-center">
-                    <span class="material-symbols-outlined text-3xl text-slate-400" aria-hidden="true">history</span>
-                    <p class="mt-2 text-sm font-semibold text-slate-800">Belum ada aktivitas tercatat.</p>
-                    <p class="mt-1 text-xs text-slate-500">Aktivitas transaksi, stok, dan pengaturan akan muncul di sini.</p>
-                </div>
+                    <div v-if="!activityLogs.length" class="flex flex-col items-center justify-center rounded-xl border border-dashed border-line bg-slate-50/60 px-4 py-10 text-center">
+                        <span class="material-symbols-outlined text-3xl text-slate-400" aria-hidden="true">history</span>
+                        <p class="mt-2 text-sm font-semibold text-slate-800">Belum ada aktivitas.</p>
+                    </div>
 
-                <ul v-else class="mt-3.5 space-y-2.5">
-                    <li v-for="log in activityLogs" :key="log.id" class="flex items-start justify-between gap-4 rounded-xl bg-slate-50 px-4 py-3">
-                        <div class="min-w-0">
-                            <p class="text-[12.5px] font-semibold leading-5 text-slate-900">{{ log.title }}</p>
-                            <p v-if="log.detail" class="mt-0.5 text-[11.5px] leading-5 text-slate-600">{{ log.detail }}</p>
-                        </div>
-                        <time class="shrink-0 whitespace-nowrap pt-0.5 text-[11px] font-medium text-slate-600 tabular-nums">{{ formatTimeWib(log.created_at) }}</time>
-                    </li>
-                </ul>
-            </section>
+                    <ul v-else class="space-y-3">
+                        <li v-for="log in activityLogs" :key="log.id" class="flex items-start justify-between gap-4 rounded-xl border border-line bg-white px-4 py-3">
+                            <div class="min-w-0">
+                                <p class="text-[12.5px] font-semibold leading-5 text-slate-900">{{ log.title }}</p>
+                                <p v-if="log.detail" class="mt-0.5 text-[11px] leading-5 text-slate-600">{{ log.detail }}</p>
+                            </div>
+                            <time class="shrink-0 whitespace-nowrap pt-0.5 text-[10px] font-medium text-slate-500 tabular-nums">{{ formatTimeWib(log.created_at) }}</time>
+                        </li>
+                    </ul>
+                </section>
+            </aside>
         </div>
     </AppLayout>
 </template>
