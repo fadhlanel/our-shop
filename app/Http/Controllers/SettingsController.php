@@ -39,7 +39,6 @@ class SettingsController extends Controller
                 'logo_url' => $store->logo_path ? asset('storage/'.$store->logo_path) : null,
                 'qris_url' => $store->qris_path ? asset('storage/'.$store->qris_path) : null,
             ],
-            'activityLogs' => $logs,
         ]);
     }
 
