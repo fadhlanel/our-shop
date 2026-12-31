@@ -9,7 +9,11 @@ class StoreSetting extends Model
     public const DEFAULT_NAME = 'Toko Sembako Berkah Jaya';
     public const DEFAULT_FOOTER = 'Thermal 58mm — Terima kasih sudah berbelanja';
 
-    protected $fillable = ['name', 'address_contact', 'receipt_footer', 'logo_path', 'qris_path'];
+    protected $fillable = ['name', 'address_contact', 'receipt_footer', 'logo_path', 'qris_path', 'bank_details'];
+
+    protected $casts = [
+        'bank_details' => 'array',
+    ];
 
     public static function current(): self
     {

@@ -21,6 +21,9 @@ const storeForm = useForm({
     receipt_footer: props.storeSetting.receipt_footer ?? '',
     logo: null,
     qris: null,
+    bank_bca: props.storeSetting.bank_details?.bca ?? '',
+    bank_bri: props.storeSetting.bank_details?.bri ?? '',
+    bank_mandiri: props.storeSetting.bank_details?.mandiri ?? '',
 });
 
 watch(
@@ -67,6 +70,12 @@ function inputClass(hasError) {
                         <label class="mb-1 block text-[11px] font-semibold text-slate-800">QRIS Toko</label>
                         <input type="file" @input="storeForm.qris = $event.target.files[0]" class="block w-full text-sm text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-primary/10 file:text-primary hover:file:bg-primary/20"/>
                         <img v-if="storeSetting.qris_url" :src="storeSetting.qris_url" class="mt-2 h-32 w-32 rounded-lg object-cover" />
+                    </div>
+                    <div class="grid gap-3 sm:grid-cols-3">
+                        <div v-for="bank in ['bca', 'bri', 'mandiri']" :key="bank">
+                            <label :for="`bank-${bank}`" class="mb-1 block text-[11px] font-semibold uppercase text-slate-800">{{ bank }}</label>
+                            <input :id="`bank-${bank}`" v-model="storeForm[`bank_${bank}`]" type="text" maxlength="50" placeholder="Nomor rekening" class="min-h-11 w-full rounded-lg border border-line px-3 text-[13px] focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20" />
+                        </div>
                     </div>
                     <div>
                         <label for="store-name" class="mb-1 block text-[11px] font-semibold text-slate-800">Nama Toko</label>

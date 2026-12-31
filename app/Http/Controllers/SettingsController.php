@@ -38,6 +38,7 @@ class SettingsController extends Controller
                 'receipt_footer' => $store->receipt_footer ?? '',
                 'logo_url' => $store->logo_path ? asset('storage/'.$store->logo_path) : null,
                 'qris_url' => $store->qris_path ? asset('storage/'.$store->qris_path) : null,
+                'bank_details' => $store->bank_details ?? [],
             ],
         ]);
     }
@@ -57,6 +58,11 @@ class SettingsController extends Controller
             'receipt_footer' => filled($data['receipt_footer'] ?? null) ? $data['receipt_footer'] : StoreSetting::DEFAULT_FOOTER,
             'logo_path' => $request->hasFile('logo') ? $request->file('logo')->store('logos', 'public') : $settings->logo_path,
             'qris_path' => $request->hasFile('qris') ? $request->file('qris')->store('qris', 'public') : $settings->qris_path,
+            'bank_details' => [
+                'bca' => $data['bank_bca'] ?? null,
+                'bri' => $data['bank_bri'] ?? null,
+                'mandiri' => $data['bank_mandiri'] ?? null,
+            ],
         ])->save();
 
         $this->activity->log(

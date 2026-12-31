@@ -39,6 +39,7 @@ class HandleInertiaRequests extends Middleware
                 'receipt_footer' => $store->receipt_footer,
                 'logo_url' => $store->logo_path ? asset('storage/'.$store->logo_path) : null,
                 'qris_url' => $store->qris_path ? asset('storage/'.$store->qris_path) : null,
+                'bank_details' => $store->bank_details ?? [],
             ],
             'lowStockCount' => fn () => $request->user()
                 ? Product::where('is_active', true)->whereColumn('stock', '<=', 'minimum_stock')->count()

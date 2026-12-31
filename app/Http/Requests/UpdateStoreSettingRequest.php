@@ -19,6 +19,9 @@ class UpdateStoreSettingRequest extends FormRequest
             'receipt_footer' => 'nullable|string|max:255',
             'logo' => 'nullable|image|max:2048',
             'qris' => 'nullable|image|max:2048',
+            'bank_bca' => 'nullable|string|max:50',
+            'bank_bri' => 'nullable|string|max:50',
+            'bank_mandiri' => 'nullable|string|max:50',
         ];
     }
 
