@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\StoreSaleRequest;
 use App\Models\Category;
+use App\Models\Debt;
 use App\Models\Product;
 use App\Services\SaleService;
 use Illuminate\Http\JsonResponse;
@@ -16,6 +17,14 @@ class SaleController extends Controller
 {
     public function create(): Response
     {
+        $customers = Debt::query()
+            ->select('customer_name')
+            ->whereNotNull('customer_name')
+            ->distinct()
+            ->orderBy('customer_name')
+            ->pluck('customer_name')
+            ->values();
+
         $products = Product::with('units')
             ->where('is_active', true)
             ->orderBy('name')
@@ -46,6 +55,7 @@ class SaleController extends Controller
         return Inertia::render('Sales/Create', [
             'products' => $products,
             'categories' => Category::orderBy('name')->get(['id', 'name']),
+            'debtCustomers' => $customers,
         ]);
     }
 

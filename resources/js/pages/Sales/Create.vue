@@ -7,6 +7,7 @@ import { formatNumber, formatRupiah } from '../../lib/format.js';
 const props = defineProps({
     products: { type: Array, default: () => [] },
     categories: { type: Array, default: () => [] },
+    debtCustomers: { type: Array, default: () => [] },
 });
 
 defineEmits(['open-nav']);
@@ -39,6 +40,25 @@ const methods = [
 ];
 const customerName = ref('');
 const dueDate = ref('');
+const customerFocused = ref(false);
+const matchingCustomers = computed(() => {
+    const query = customerName.value.trim().toLowerCase();
+    if (!query) return props.debtCustomers.slice(0, 8);
+    return props.debtCustomers.filter((name) => name.toLowerCase().includes(query)).slice(0, 8);
+});
+const isNewCustomer = computed(() => Boolean(customerName.value.trim()) && !props.debtCustomers.some((name) => name.toLowerCase() === customerName.value.trim().toLowerCase()));
+function selectCustomer(name) {
+    customerName.value = name;
+    customerFocused.value = false;
+    form.clearErrors('customer_name');
+}
+function completeCustomer(event) {
+    if (!customerFocused.value || !matchingCustomers.value.length) return;
+    if (['Tab', 'ArrowRight', 'Enter'].includes(event.key)) {
+        event.preventDefault();
+        selectCustomer(matchingCustomers.value[0]);
+    }
+}
 const quickCash = [
     { label: '50 rb', amount: 50000 },
     { label: '100 rb', amount: 100000 },
@@ -612,8 +632,16 @@ onBeforeUnmount(() => clearTimeout(noticeTimer));
                             type="text"
                             placeholder="Contoh: Budi Santoso"
                             class="mt-1 h-11 w-full rounded-lg border border-line bg-white px-3 text-sm font-semibold text-slate-900 placeholder:font-normal placeholder:text-slate-400 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
-                            @input="form.clearErrors('customer_name')"
+                            autocomplete="off"
+                            @focus="customerFocused = true"
+                            @input="form.clearErrors('customer_name'); customerFocused = true"
+                            @keydown="completeCustomer"
+                            @blur="setTimeout(() => customerFocused = false, 150)"
                         />
+                        <div v-if="customerFocused && matchingCustomers.length" class="relative z-10 -mt-1 max-h-44 overflow-y-auto rounded-b-lg border border-t-0 border-line bg-white shadow-lg">
+                            <button v-for="name in matchingCustomers" :key="name" type="button" class="block w-full px-3 py-2.5 text-left text-sm hover:bg-primary-soft" @mousedown.prevent="selectCustomer(name)">{{ name }}</button>
+                        </div>
+                        <p v-if="isNewCustomer && customerName.trim()" class="text-[11px] font-medium text-sky-700">Pelanggan baru — nama akan disimpan sebagai peminjam baru.</p>
                     </div>
                     <div>
                         <label for="due-date" class="text-[11px] font-semibold text-slate-700">Jatuh Tempo (Opsional)</label>
