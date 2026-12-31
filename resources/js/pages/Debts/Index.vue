@@ -159,30 +159,53 @@ const notice = computed(() => page.props.flash?.success ?? '');
                                         {{ initials(debt.customer_name) }}
                                     </span>
                                     <div class="min-w-0">
-                                        <p class="font-semibold text-slate-900">{{ debt.customer_name }}</p>
+                                        <p class="flex flex-wrap items-center gap-2 font-semibold text-slate-900">
+                                            {{ debt.customer_name }}
+                                            <span v-if="debt.transaction_count > 1" class="rounded-full bg-sky-100 px-2 py-0.5 text-[11px] font-semibold text-sky-700">
+                                                {{ debt.transaction_count }} transaksi
+                                            </span>
+                                        </p>
                                         <p class="text-xs text-slate-500">{{ formatDateTimeLong(debt.created_at) }}</p>
                                     </div>
                                 </div>
                             </td>
                             <td>
-                                <Link
-                                    :href="`/sales/${debt.sale?.id}`"
-                                    class="group block rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
-                                    :aria-label="`Lihat detail transaksi ${debt.sale?.invoice_number ?? ''}`"
-                                >
-                                    <span class="font-medium text-primary group-hover:underline">{{ debt.sale?.invoice_number }}</span>
-                                    <p class="mt-1 text-xs text-slate-500">{{ debt.sale?.items?.length ?? 0 }} barang · {{ debt.due_date ? formatDateTimeLong(debt.due_date) : 'Tanpa jatuh tempo' }}</p>
-                                    <ul v-if="debt.sale?.items?.length" class="mt-2 space-y-1">
-                                        <li
-                                            v-for="item in debt.sale.items"
-                                            :key="item.id"
-                                            class="flex items-baseline justify-between gap-3 text-xs text-slate-600"
-                                        >
-                                            <span class="min-w-0 truncate">{{ item.quantity }} × {{ item.product_name }}</span>
-                                            <span class="shrink-0 tabular-nums text-slate-500">{{ formatRupiah(item.subtotal) }}</span>
-                                        </li>
-                                    </ul>
-                                </Link>
+                                <div class="space-y-3">
+                                    <div
+                                        v-for="sale in debt.sales"
+                                        :key="sale.id ?? sale.invoice_number"
+                                        class="rounded-lg border border-line/60 p-2.5"
+                                    >
+                                        <div class="flex items-center justify-between gap-3">
+                                            <Link
+                                                :href="`/sales/${sale.id}`"
+                                                class="group font-medium text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+                                                :aria-label="`Lihat detail transaksi ${sale.invoice_number ?? ''}`"
+                                            >
+                                                <span class="group-hover:underline">{{ sale.invoice_number }}</span>
+                                            </Link>
+                                            <span
+                                                v-if="debt.transaction_count > 1"
+                                                class="inline-flex whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold"
+                                                :class="statusMeta[sale.status]?.classes ?? 'bg-slate-100 text-slate-700'"
+                                            >{{ statusMeta[sale.status]?.label ?? sale.status }}</span>
+                                        </div>
+                                        <p class="mt-1 text-xs text-slate-500">{{ sale.items?.length ?? 0 }} barang · {{ sale.due_date ? formatDateTimeLong(sale.due_date) : 'Tanpa jatuh tempo' }}</p>
+                                        <p v-if="sale.status === 'unpaid'" class="mt-1 text-xs font-medium text-red-700">
+                                            Sisa {{ formatRupiah(sale.remaining_amount) }}
+                                        </p>
+                                        <ul v-if="sale.items?.length" class="mt-2 space-y-1">
+                                            <li
+                                                v-for="item in sale.items"
+                                                :key="item.id"
+                                                class="flex items-baseline justify-between gap-3 text-xs text-slate-600"
+                                            >
+                                                <span class="min-w-0 truncate">{{ item.quantity }} × {{ item.product_name }}</span>
+                                                <span class="shrink-0 tabular-nums text-slate-500">{{ formatRupiah(item.subtotal) }}</span>
+                                            </li>
+                                        </ul>
+                                    </div>
+                                </div>
                             </td>
                             <td class="whitespace-nowrap text-right font-medium text-slate-900">{{ formatRupiah(debt.total_amount) }}</td>
                             <td class="whitespace-nowrap text-right font-semibold" :class="Number(debt.remaining_amount) > 0 ? 'text-red-700' : 'text-emerald-700'">
@@ -255,7 +278,8 @@ const notice = computed(() => page.props.flash?.success ?? '');
         <div v-if="payTarget" class="space-y-3">
             <p class="text-sm leading-6 text-slate-600">
                 Lunasi seluruh sisa utang <strong class="text-slate-900">{{ payTarget.customer_name }}</strong>?
-                Transaksi ini akan berstatus Lunas dan sisa utang menjadi 0.
+                <span v-if="payTarget.transaction_count > 1">Semua {{ payTarget.transaction_count }} transaksi yang belum lunas akan berstatus Lunas.</span>
+                <span v-else>Transaksi ini akan berstatus Lunas dan sisa utang menjadi 0.</span>
             </p>
             <div class="grid grid-cols-2 gap-3 rounded-lg bg-slate-50 p-3.5 text-sm">
                 <div>
@@ -268,7 +292,10 @@ const notice = computed(() => page.props.flash?.success ?? '');
                 </div>
                 <div class="col-span-2">
                     <p class="text-xs text-slate-500">Transaksi</p>
-                    <p class="font-semibold text-slate-900">{{ payTarget.sale?.invoice_number ?? '—' }}</p>
+                    <p class="font-semibold text-slate-900">
+                        <template v-if="payTarget.transaction_count > 1">{{ payTarget.transaction_count }} transaksi digabung</template>
+                        <template v-else>{{ payTarget.sale?.invoice_number ?? '—' }}</template>
+                    </p>
                 </div>
             </div>
             <p v-if="payForm.errors.error" role="alert" class="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">

@@ -253,7 +253,7 @@ class DemoSeeder extends Seeder
         foreach ([['Budi Santoso', 0], ['Siti Aminah', 1], ['Joko Widodo', 2]] as [$customer, $index]) {
             $total = (float) $products[$index]->sell_price * 2;
             $sale = Sale::create([
-                'user_id' => $dewi->id, 'invoice_number' => 'TRX-DEMO-DEBT-'.$index,
+                'user_id' => $owner->id, 'invoice_number' => 'TRX-DEMO-DEBT-'.$index,
                 'subtotal' => $total, 'discount' => 0, 'total' => $total,
                 'paid' => 0, 'change' => 0, 'payment_method' => 'debt',
             ]);
