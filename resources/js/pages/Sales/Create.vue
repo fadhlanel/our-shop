@@ -9,6 +9,7 @@ const props = defineProps({
     categories: { type: Array, default: () => [] },
 });
 
+defineEmits(['open-nav']);
 defineOptions({ layout: false });
 
 const form = useForm({
@@ -44,6 +45,7 @@ const quickCash = [
     { label: '200 rb', amount: 200000 },
 ];
 const isQrisPending = ref(false);
+const menuOpen = ref(false);
 const page = usePage();
 
 const normalizedQuery = computed(() => search.value.trim().toLowerCase());
@@ -354,14 +356,14 @@ onBeforeUnmount(() => clearTimeout(noticeTimer));
         <!-- Product browser -->
         <section class="flex min-w-0 flex-col px-4 py-5 sm:px-6 lg:h-screen lg:overflow-y-auto" aria-labelledby="pos-heading">
             <div class="flex shrink-0 items-center gap-2">
-                <Link
-                    href="/dashboard"
-                    class="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
-                    aria-label="Kembali ke Dashboard"
-                    title="Kembali ke Dashboard"
+                <button
+                    type="button"
+                    class="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-line bg-white text-slate-700 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+                    aria-label="Buka menu navigasi"
+                    @click="menuOpen = !menuOpen"
                 >
-                    <span class="material-symbols-outlined text-xl" aria-hidden="true">arrow_back</span>
-                </Link>
+                    <span class="material-symbols-outlined text-xl" aria-hidden="true">menu</span>
+                </button>
                 <h1 id="pos-heading" class="text-2xl font-bold tracking-tight text-slate-900">Kasir</h1>
                 <select
                     v-if="categories.length"
@@ -372,6 +374,12 @@ onBeforeUnmount(() => clearTimeout(noticeTimer));
                     <option value="all">Semua Kategori</option>
                     <option v-for="category in categories" :key="category.id" :value="category.id">{{ category.name }}</option>
                 </select>
+            </div>
+            <div v-if="menuOpen" class="fixed inset-0 z-50 bg-slate-900/50" @click="menuOpen = false">
+                <nav class="h-full w-72 bg-white p-5 shadow-xl overflow-y-auto" @click.stop>
+                    <div class="mb-5 flex items-center justify-between"><strong class="text-lg">Menu</strong><button type="button" class="text-2xl" @click="menuOpen = false">&times;</button></div>
+                    <Link v-for="item in [{ label: 'Dashboard', href: '/dashboard' }, { label: 'Kasir', href: '/sales' }, { label: 'Produk & Kategori', href: '/products' }, { label: 'Stok & Inventaris', href: '/inventory' }, { label: 'Pembelian & Sumber Belanja', href: '/purchases' }, { label: 'Hutang Piutang', href: '/debts' }, { label: 'Riwayat Transaksi', href: '/sales/history' }, { label: 'Riwayat Aktivitas', href: '/activity-logs' }, { label: 'Laporan & Biaya', href: '/reports' }, { label: 'Pengaturan Toko', href: '/settings' }]" :key="item.href" :href="item.href" class="block rounded-lg px-3 py-3 text-sm font-medium text-slate-700 hover:bg-slate-100" @click="menuOpen = false">{{ item.label }}</Link>
+                </nav>
             </div>
 
             <div class="relative mt-4">
