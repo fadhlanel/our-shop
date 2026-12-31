@@ -1,6 +1,6 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, ref } from 'vue';
-import { Head, Link, useForm } from '@inertiajs/vue3';
+import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
 import ToastNotification from '../../components/ToastNotification.vue';
 import { formatNumber, formatRupiah } from '../../lib/format.js';
 
@@ -43,6 +43,8 @@ const quickCash = [
     { label: '100 rb', amount: 100000 },
     { label: '200 rb', amount: 200000 },
 ];
+const isQrisPending = ref(false);
+const page = usePage();
 
 const normalizedQuery = computed(() => search.value.trim().toLowerCase());
 
@@ -124,7 +126,7 @@ const paid = computed(() => {
 const change = computed(() => paid.value - total.value);
 const canSubmit = computed(() => {
     if (!cart.value.length || form.processing) return false;
-    if (paymentMethod.value === 'cash' && paid.value < total.value) return false;
+    if (paymentMethod.value === 'cash' && (paid.value < total.value || paid.value === 0)) return false;
     if (paymentMethod.value === 'debt' && !customerName.value.trim()) return false;
     return true;
 });
@@ -304,14 +306,22 @@ function submit() {
         showNotice('Nama pelanggan wajib diisi untuk transaksi hutang.');
         return;
     }
+    if (paymentMethod.value === 'qris' || paymentMethod.value === 'transfer') {
+        isQrisPending.value = true;
+        return;
+    }
+    processTransaction();
+}
 
+function processTransaction() {
+    isQrisPending.value = false;
     form.items = cart.value.map((line) => ({
         product_id: line.product_id,
         product_unit_id: line.unit_id,
         quantity: line.quantity,
     }));
     form.discount = discount.value;
-    form.paid = paymentMethod.value === 'cash' ? paid.value : 0;
+    form.paid = paymentMethod.value === 'cash' ? paid.value : total.value;
     form.payment_method = paymentMethod.value;
     form.customer_name = paymentMethod.value === 'debt' ? customerName.value.trim() : null;
     form.due_date = paymentMethod.value === 'debt' ? dueDate.value : null;
@@ -672,5 +682,20 @@ onBeforeUnmount(() => clearTimeout(noticeTimer));
     <div v-if="notice" class="fixed left-1/2 top-4 z-[65] w-max max-w-[calc(100%-2rem)] -translate-x-1/2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-medium text-amber-900 shadow-sm" role="status">
         {{ notice }}
     </div>
+
+    <div v-if="isQrisPending" class="fixed inset-0 z-[70] flex items-center justify-center bg-slate-900/60 p-4">
+        <div class="w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl">
+            <h2 class="text-lg font-bold text-slate-900 text-center">Pembayaran {{ paymentMethod === 'qris' ? 'QRIS' : 'Transfer' }}</h2>
+            <div v-if="paymentMethod === 'qris'" class="mt-4 flex justify-center">
+                <img :src="page.props.store.qris_url" class="h-64 w-64 object-contain border rounded-lg" />
+            </div>
+            <p class="mt-4 text-center text-sm text-slate-600">{{ paymentMethod === 'qris' ? 'Silakan scan QRIS di atas untuk menyelesaikan pembayaran.' : 'Silakan lakukan transfer ke rekening toko.' }}</p>
+            <div class="mt-6 flex gap-3">
+                <button @click="isQrisPending = false" class="flex-1 rounded-lg border py-2 text-sm font-semibold text-slate-700">Batal</button>
+                <button @click="processTransaction" class="flex-1 rounded-lg bg-primary py-2 text-sm font-semibold text-white">Pembayaran Selesai</button>
+            </div>
+        </div>
+    </div>
+
     <ToastNotification />
 </template>
