@@ -8,7 +8,7 @@ import { formatTimeWib } from '../../lib/format.js';
 const props = defineProps({
     storeSetting: {
         type: Object,
-        default: () => ({ name: '', address_contact: '', receipt_footer: '', logo_url: null }),
+        default: () => ({ name: '', address_contact: '', receipt_footer: '', logo_url: null, qris_url: null }),
     },
     activityLogs: { type: Array, default: () => [] },
 });
@@ -22,6 +22,7 @@ const storeForm = useForm({
     address_contact: props.storeSetting.address_contact ?? '',
     receipt_footer: props.storeSetting.receipt_footer ?? '',
     logo: null,
+    qris: null,
 });
 
 watch(
@@ -64,6 +65,11 @@ function inputClass(hasError) {
                             <label class="mb-1 block text-[11px] font-semibold text-slate-800">Logo Toko</label>
                             <input type="file" @input="storeForm.logo = $event.target.files[0]" class="block w-full text-sm text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-primary/10 file:text-primary hover:file:bg-primary/20"/>
                             <img v-if="storeSetting.logo_url" :src="storeSetting.logo_url" class="mt-2 h-16 w-16 rounded-full object-cover" />
+                        </div>
+                        <div>
+                            <label class="mb-1 block text-[11px] font-semibold text-slate-800">QRIS Toko</label>
+                            <input type="file" @input="storeForm.qris = $event.target.files[0]" class="block w-full text-sm text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-primary/10 file:text-primary hover:file:bg-primary/20"/>
+                            <img v-if="storeSetting.qris_url" :src="storeSetting.qris_url" class="mt-2 h-32 w-32 rounded-lg object-cover" />
                         </div>
                         <div>
                             <label for="store-name" class="mb-1 block text-[11px] font-semibold text-slate-800">Nama Toko</label>

@@ -37,6 +37,7 @@ class SettingsController extends Controller
                 'address_contact' => $store->address_contact ?? '',
                 'receipt_footer' => $store->receipt_footer ?? '',
                 'logo_url' => $store->logo_path ? asset('storage/'.$store->logo_path) : null,
+                'qris_url' => $store->qris_path ? asset('storage/'.$store->qris_path) : null,
             ],
             'activityLogs' => $logs,
         ]);
@@ -56,6 +57,7 @@ class SettingsController extends Controller
             'address_contact' => filled($data['address_contact'] ?? null) ? $data['address_contact'] : null,
             'receipt_footer' => filled($data['receipt_footer'] ?? null) ? $data['receipt_footer'] : StoreSetting::DEFAULT_FOOTER,
             'logo_path' => $request->hasFile('logo') ? $request->file('logo')->store('logos', 'public') : $settings->logo_path,
+            'qris_path' => $request->hasFile('qris') ? $request->file('qris')->store('qris', 'public') : $settings->qris_path,
         ])->save();
 
         $this->activity->log(

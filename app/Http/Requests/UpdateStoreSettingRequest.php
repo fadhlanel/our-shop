@@ -18,6 +18,7 @@ class UpdateStoreSettingRequest extends FormRequest
             'address_contact' => 'nullable|string|max:500',
             'receipt_footer' => 'nullable|string|max:255',
             'logo' => 'nullable|image|max:2048',
+            'qris' => 'nullable|image|max:2048',
         ];
     }
 
